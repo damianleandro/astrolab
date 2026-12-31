@@ -8,9 +8,13 @@ Gestiona dos tablas pensadas para el uso personal transparente:
 
 from __future__ import annotations
 
+import json
 import os
 import random
-import sqlite3
+try:
+    import sqlite3
+except Exception:  # pragma: no cover - minimal cloud runtime without system libsqlite3
+    sqlite3 = None  # type: ignore[assignment]
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -59,6 +63,21 @@ CREATE TABLE IF NOT EXISTS predicciones (
 
 
 FALLBACK_DB_PATH = Path("/tmp/auditoria_historica.db")
+FALLBACK_JSON_PATH = Path("/tmp/astrolab_store.json")
+
+
+def _load_json_store() -> dict:
+    if FALLBACK_JSON_PATH.exists():
+        try:
+            return json.loads(FALLBACK_JSON_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    return {"perfiles": [], "predicciones": [], "next_profile_id": 1, "next_pred_id": 1}
+
+
+def _save_json_store(store: dict) -> None:
+    FALLBACK_JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
+    FALLBACK_JSON_PATH.write_text(json.dumps(store, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def get_db_path() -> Path:
@@ -75,7 +94,7 @@ def get_db_path() -> Path:
     return FALLBACK_DB_PATH
 
 
-def _connect() -> sqlite3.Connection:
+def _connect():
     db_path = get_db_path()
     try:
         if db_path.parent:
@@ -94,6 +113,10 @@ def _connect() -> sqlite3.Connection:
 
 def init_db() -> Path:
     """Initialize database tables safely (idempotent)."""
+    if sqlite3 is None:
+        if not FALLBACK_JSON_PATH.exists():
+            _save_json_store(_load_json_store())
+        return FALLBACK_JSON_PATH
     db_path = get_db_path()
     with _connect() as conn:
         conn.executescript(SCHEMA)
@@ -104,6 +127,8 @@ def init_db() -> Path:
 
 def list_profiles() -> list[dict]:
     init_db()
+    if sqlite3 is None:
+        return list(reversed(_load_json_store()["perfiles"]))
     with _connect() as conn:
         rows = conn.execute(
             "SELECT * FROM perfiles ORDER BY id DESC"
@@ -114,6 +139,26 @@ def list_profiles() -> list[dict]:
 def create_profile(payload: dict) -> dict:
     init_db()
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if sqlite3 is None:
+        store = _load_json_store()
+        item = {
+            "id": store["next_profile_id"],
+            "nombre": payload["nombre"].strip(),
+            "fecha": payload["fecha"].strip(),
+            "hora": None if payload.get("hora_desconocida") else payload.get("hora"),
+            "hora_desconocida": 1 if payload.get("hora_desconocida") else 0,
+            "ciudad": payload["ciudad"].strip(),
+            "lat": float(payload["lat"]),
+            "lon": float(payload["lon"]),
+            "timezone": payload["timezone"].strip(),
+            "sistema_casas": payload.get("sistema_casas", "whole_sign"),
+            "notas": (payload.get("notas") or "").strip(),
+            "creado_en": now_iso,
+        }
+        store["next_profile_id"] += 1
+        store["perfiles"].append(item)
+        _save_json_store(store)
+        return item
     with _connect() as conn:
         cur = conn.execute(
             """
@@ -142,6 +187,14 @@ def create_profile(payload: dict) -> dict:
 
 def delete_profile(profile_id: int) -> bool:
     init_db()
+    if sqlite3 is None:
+        store = _load_json_store()
+        before = len(store["perfiles"])
+        store["perfiles"] = [p for p in store["perfiles"] if p["id"] != profile_id]
+        if len(store["perfiles"]) < before:
+            _save_json_store(store)
+            return True
+        return False
     with _connect() as conn:
         cur = conn.execute("DELETE FROM perfiles WHERE id = ?", (profile_id,))
     return cur.rowcount > 0
@@ -151,10 +204,13 @@ def delete_profile(profile_id: int) -> bool:
 
 def list_predictions(limit: int = 50) -> list[dict]:
     init_db()
+    cap = max(1, min(limit, 200))
+    if sqlite3 is None:
+        return list(reversed(_load_json_store()["predicciones"]))[:cap]
     with _connect() as conn:
         rows = conn.execute(
             "SELECT * FROM predicciones ORDER BY id DESC LIMIT ?",
-            (max(1, min(limit, 200)),),
+            (cap,),
         ).fetchall()
     return [dict(row) for row in rows]
 
@@ -165,6 +221,43 @@ def create_prediction(payload: dict, create_control_pair: bool = False) -> dict:
     fecha_emision = today.isoformat()
     ventana_inicio = payload.get("ventana_inicio") or today.isoformat()
     ventana_fin = payload.get("ventana_fin") or (today + timedelta(days=7)).isoformat()
+
+    if sqlite3 is None:
+        store = _load_json_store()
+        main_row = {
+            "id": store["next_pred_id"],
+            "fecha_emision": fecha_emision,
+            "escuela": payload.get("escuela", "occidental"),
+            "evento_astronomico": (payload.get("evento_astronomico") or "").strip() or None,
+            "categoria": payload.get("categoria", "personal"),
+            "enunciado_es": payload["enunciado_es"].strip(),
+            "ventana_inicio": ventana_inicio,
+            "ventana_fin": ventana_fin,
+            "resultado_verificado": None,
+            "puntaje_usuario": None,
+            "notas_verificacion": None,
+        }
+        store["next_pred_id"] += 1
+        store["predicciones"].append(main_row)
+        control_row = None
+        if create_control_pair:
+            control_row = {
+                "id": store["next_pred_id"],
+                "fecha_emision": fecha_emision,
+                "escuela": "control_azar",
+                "evento_astronomico": "Grupo de control aleatorio (sin base astrológica)",
+                "categoria": payload.get("categoria", "personal"),
+                "enunciado_es": random.choice(RANDOM_CONTROL_STATEMENTS),
+                "ventana_inicio": ventana_inicio,
+                "ventana_fin": ventana_fin,
+                "resultado_verificado": None,
+                "puntaje_usuario": None,
+                "notas_verificacion": None,
+            }
+            store["next_pred_id"] += 1
+            store["predicciones"].append(control_row)
+        _save_json_store(store)
+        return {"registro": main_row, "control_pareado": control_row}
 
     with _connect() as conn:
         cur = conn.execute(
@@ -223,6 +316,17 @@ def verify_prediction(
     if puntaje_usuario is not None and not (1 <= puntaje_usuario <= 5):
         raise ValueError("puntaje_usuario debe estar entre 1 y 5.")
 
+    if sqlite3 is None:
+        store = _load_json_store()
+        for item in store["predicciones"]:
+            if item["id"] == prediction_id:
+                item["resultado_verificado"] = resultado_verificado
+                item["puntaje_usuario"] = puntaje_usuario
+                item["notas_verificacion"] = (notas_verificacion or "").strip() or None
+                _save_json_store(store)
+                return item
+        return None
+
     with _connect() as conn:
         cur = conn.execute(
             """
@@ -247,6 +351,14 @@ def verify_prediction(
 
 def delete_prediction(prediction_id: int) -> bool:
     init_db()
+    if sqlite3 is None:
+        store = _load_json_store()
+        before = len(store["predicciones"])
+        store["predicciones"] = [p for p in store["predicciones"] if p["id"] != prediction_id]
+        if len(store["predicciones"]) < before:
+            _save_json_store(store)
+            return True
+        return False
     with _connect() as conn:
         cur = conn.execute("DELETE FROM predicciones WHERE id = ?", (prediction_id,))
     return cur.rowcount > 0
@@ -255,6 +367,28 @@ def delete_prediction(prediction_id: int) -> bool:
 def get_audit_stats() -> dict:
     """Compute honest personal verification statistics comparing astrological notes vs random control."""
     init_db()
+    stats = {
+        "astrolab": {"total": 0, "verificadas": 0, "aciertos": 0, "tasa_acierto_pct": None, "puntaje_promedio": None},
+        "control_azar": {"total": 0, "verificadas": 0, "aciertos": 0, "tasa_acierto_pct": None, "puntaje_promedio": None},
+    }
+    if sqlite3 is None:
+        buckets: dict[str, list[dict]] = {"astrolab": [], "control_azar": []}
+        for item in _load_json_store()["predicciones"]:
+            g = "control_azar" if item.get("escuela") == "control_azar" else "astrolab"
+            buckets[g].append(item)
+        for g, items in buckets.items():
+            ver = sum(1 for x in items if x.get("resultado_verificado") is not None)
+            aci = sum(1 for x in items if x.get("resultado_verificado") == 1)
+            scores = [x["puntaje_usuario"] for x in items if x.get("puntaje_usuario") is not None]
+            stats[g] = {
+                "total": len(items),
+                "verificadas": ver,
+                "aciertos": aci,
+                "tasa_acierto_pct": round(aci / ver * 100, 1) if ver > 0 else None,
+                "puntaje_promedio": round(sum(scores) / len(scores), 2) if scores else None,
+            }
+        return stats
+
     with _connect() as conn:
         rows = conn.execute(
             """
@@ -269,10 +403,6 @@ def get_audit_stats() -> dict:
             """
         ).fetchall()
 
-    stats = {
-        "astrolab": {"total": 0, "verificadas": 0, "aciertos": 0, "tasa_acierto_pct": None, "puntaje_promedio": None},
-        "control_azar": {"total": 0, "verificadas": 0, "aciertos": 0, "tasa_acierto_pct": None, "puntaje_promedio": None},
-    }
     for row in rows:
         g = row["grupo"]
         ver = row["verificadas"] or 0
