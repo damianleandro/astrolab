@@ -1,0 +1,4 @@
+# Dependencias experimentales (módulo futuro de quiromancia por visión artificial)
+# Separadas del núcleo para evitar descargar ~300 MB innecesarios para la web astrológica.
+mediapipe>=0.10.14
+opencv-python>=4.10.0

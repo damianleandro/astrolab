@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+vendor/
+
+# Local data & secrets
+.env
+data/*.db
+data/*.db-*
+
+# Cloud / local workspace metadata
+.firebaserc
+.DS_Store

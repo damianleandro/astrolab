@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AstroLab Open | Atlas Astrológico Personal con Fuentes Claras</title>
+  <meta name="description" content="Herramienta web personal de astrología para no especialistas: cálculos astronómicos precisos (Swiss Ephemeris), almanaque vivo, atlas enciclopédico, sinastría educativa, escuelas occidental, védica y china, y explicaciones con fuentes bibliográficas verificables.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23FAF7F2' stroke='%23946326' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%23946326'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+  <a href="#contenido-principal" class="skip-link visually-hidden">Saltar al contenido principal</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#carta" class="brand" data-view-link="carta">
+        <span class="brand-glyph" aria-hidden="true">☉</span>
+        <span class="brand-text">
+          <strong>AstroLab Open</strong>
+          <small>Almanaque &amp; Atlas Celeste</small>
+        </span>
+      </a>
+
+      <nav class="primary-nav" aria-label="Secciones principales">
+        <ul role="tablist" aria-label="Vistas del atlas">
+          <li role="presentation">
+            <button type="button" role="tab" id="tab-carta" aria-selected="true" data-view="carta">Mi Carta</button>
+          </li>
+          <li role="presentation">
+            <button type="button" role="tab" id="tab-cielo" aria-selected="false" data-view="cielo">Almanaque Hoy</button>
+          </li>
+          <li role="presentation">
+            <button type="button" role="tab" id="tab-atlas" aria-selected="false" data-view="atlas">Atlas</button>
+          </li>
+          <li role="presentation">
+            <button type="button" role="tab" id="tab-sinastria" aria-selected="false" data-view="sinastria">Sinastría</button>
+          </li>
+          <li role="presentation">
+            <button type="button" role="tab" id="tab-escuelas" aria-selected="false" data-view="escuelas">Otras Escuelas</button>
+          </li>
+          <li role="presentation">
+            <button type="button" role="tab" id="tab-tarot" aria-selected="false" data-view="tarot">Tarot</button>
+          </li>
+          <li role="presentation">
+            <button type="button" role="tab" id="tab-diario" aria-selected="false" data-view="diario">Diario</button>
+          </li>
+          <li role="presentation">
+            <button type="button" role="tab" id="tab-fuentes" aria-selected="false" data-view="fuentes">Fuentes</button>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" id="theme-toggle" class="icon-btn" aria-pressed="false" aria-label="Cambiar a modo nocturno">
+          <span class="theme-icon" aria-hidden="true">☾</span>
+          <span class="theme-label">Nocturno</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="live-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+  <input type="file" id="backup-import-input" accept="application/json,.json" hidden aria-label="Importar archivo JSON de respaldo">
+
+  <main id="contenido-principal" tabindex="-1">
+    <!-- ==================== VISTA 1: MI CARTA NATAL ==================== -->
+    <section id="view-carta" class="view-panel" role="tabpanel" aria-labelledby="tab-carta">
+      <div class="hero-band">
+        <div class="hero-copy">
+          <p class="eyebrow">Observatorio editorial · Swiss Ephemeris (Moshier / NASA JPL)</p>
+          <h1>Entiende tu carta natal sin jerga opaca y con fuentes verificables</h1>
+          <p class="lead">
+            AstroLab Open separa con claridad lo que es <strong>cálculo astronómico exacto</strong> de lo que pertenece a cada
+            <strong>tradición interpretativa</strong> (helenística, tradicional, psicológica moderna, védica y china).
+            Diseñado para lectura personal, reflexiva y sin fatalismos.
+          </p>
+          <div class="hero-principles">
+            <span><strong>Astronomía real:</strong> grados, casas, lunaciones e ingresos exactos.</span>
+            <span><strong>Lenguaje claro:</strong> explicado paso a paso para principiantes.</span>
+            <span><strong>Fuentes citadas:</strong> cada concepto enlaza a su obra de referencia.</span>
+          </div>
+        </div>
+        <figure class="hero-art">
+          <img
+            src="/static/img/astrolabe.jpg"
+            alt="Grabado clásico de una esfera armilar astronómica sobre fondo marfil con anillos zodiacales"
+            width="420"
+            height="420"
+            fetchpriority="high"
+          >
+          <figcaption>Esfera armilar — referencia clásica de la eclíptica y los círculos celestes.</figcaption>
+        </figure>
+      </div>
+
+      <!-- Resumen vivo compacto del cielo hoy (portada viva desde el segundo 1) -->
+      <section id="live-almanac-ribbon" class="live-ribbon" aria-labelledby="live-ribbon-heading">
+        <div class="live-ribbon-head">
+          <h2 id="live-ribbon-heading" class="small-heading">Almanaque vivo · Pulso del cielo hoy</h2>
+          <button type="button" class="btn btn-ghost btn-sm" data-jump-view="cielo">Abrir almanaque completo (30 días) →</button>
+        </div>
+        <div id="live-ribbon-body" class="live-ribbon-grid">
+          <p class="muted-note">Consultando efemérides del día…</p>
+        </div>
+      </section>
+
+      <!-- Guía rápida plegable para principiantes (Mejora 5) -->
+      <details class="card beginner-guide-details">
+        <summary>¿Primera vez leyendo tu carta? Guía en 3 pasos</summary>
+        <div id="beginner-guide-content" class="beginner-guide-grid">
+          <p class="muted-note">Cargando guía introductoria…</p>
+        </div>
+      </details>
+
+      <!-- Perfiles guardados (persistencia privada en navegador + respaldo JSON) -->
+      <section class="saved-profiles-bar" aria-labelledby="saved-profiles-heading">
+        <div class="section-inline-head">
+          <div>
+            <h2 id="saved-profiles-heading" class="small-heading">Perfiles guardados</h2>
+            <p class="muted-note">Tus perfiles y diario se guardan en privado en este navegador (con copia de seguridad JSON exportable).</p>
+          </div>
+          <div class="backup-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-backup-export>Exportar respaldo JSON</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-backup-import>Importar JSON</button>
+          </div>
+        </div>
+        <div id="profiles-list" class="profiles-chips">
+          <p class="muted-note">Cargando perfiles guardados…</p>
+        </div>
+      </section>
+
+      <!-- Formulario de datos natales -->
+      <section class="card form-card" aria-labelledby="natal-form-title">
+        <div class="card-head-row">
+          <div>
+            <h2 id="natal-form-title">Datos de nacimiento</h2>
+            <p class="card-subtitle">Introduce tu fecha, hora y ciudad. Si no conoces tu hora exacta, indícalo para no inventar el Ascendente.</p>
+          </div>
+          <div class="quick-actions">
+            <button type="button" id="btn-example-chart" class="btn btn-ghost">Cargar ejemplo (1990 · Madrid)</button>
+            <button type="button" id="btn-now-chart" class="btn btn-ghost">Usar este instante</button>
+          </div>
+        </div>
+
+        <form id="natal-form" novalidate>
+          <div id="natal-form-error" class="alert-banner" role="alert" hidden></div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="input-nombre">Nombre o etiqueta <span class="opt-tag">(opcional, para guardar)</span></label>
+              <input type="text" id="input-nombre" name="nombre" autocomplete="name" maxlength="80" placeholder="Ej. Mi carta personal">
+            </div>
+
+            <div class="field">
+              <label for="input-fecha">Fecha de nacimiento <span aria-hidden="true">*</span></label>
+              <input type="date" id="input-fecha" name="fecha" required min="1800-01-01" max="2150-12-31">
+            </div>
+
+            <div class="field">
+              <label for="input-hora">Hora local (24 h)</label>
+              <input type="time" id="input-hora" name="hora" value="12:00" aria-describedby="hora-hint">
+              <span id="hora-hint" class="field-hint">Tal como marcaba el reloj en tu ciudad al nacer (el horario de verano se calcula solo).</span>
+            </div>
+
+            <div class="field field-checkbox-align">
+              <div class="checkbox-row">
+                <input type="checkbox" id="input-hora-desconocida" name="hora_desconocida">
+                <label for="input-hora-desconocida">No sé mi hora exacta de nacimiento</label>
+              </div>
+              <span class="field-hint">Omitirá Ascendente y Casas para mantener rigor honesto.</span>
+            </div>
+
+            <div class="field field-wide">
+              <label for="input-ciudad">Ciudad de nacimiento <span aria-hidden="true">*</span></label>
+              <input
+                type="text"
+                id="input-ciudad"
+                name="ciudad"
+                list="cities-datalist"
+                required
+                autocomplete="address-level2"
+                placeholder="Escribe una ciudad (Ej. Madrid, Buenos Aires, Ciudad de México, Bogotá…)"
+                aria-describedby="ciudad-hint"
+              >
+              <datalist id="cities-datalist"></datalist>
+              <span id="ciudad-hint" class="field-hint">80 ciudades preconfiguradas con coordenadas y huso horario IANA automático. Si tu ciudad no figura, usa «Ajustes manuales».</span>
+            </div>
+          </div>
+
+          <fieldset class="radio-fieldset">
+            <legend>Sistema de casas astrológicas</legend>
+            <div class="radio-group">
+              <label class="radio-card" for="hsys-whole">
+                <input type="radio" id="hsys-whole" name="sistema_casas" value="whole_sign" checked>
+                <span>
+                  <strong>Signos Enteros (Helenístico · Recomendado)</strong>
+                  <small>Sistema clásico original (Vettius Valens): cada casa coincide con un signo completo. Más claro para empezar.</small>
+                </span>
+              </label>
+              <label class="radio-card" for="hsys-placidus">
+                <input type="radio" id="hsys-placidus" name="sistema_casas" value="placidus">
+                <span>
+                  <strong>Placidus (Cuadrantes moderno)</strong>
+                  <small>Popular desde el s. XVII: divide el cielo por arcos de tiempo según tu latitud geográfica.</small>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          <details class="advanced-details">
+            <summary>Ajustes manuales de coordenadas y zona horaria (opcional)</summary>
+            <div class="form-grid compact-grid">
+              <div class="field">
+                <label for="input-lat">Latitud (°N positivo / °S negativo)</label>
+                <input type="number" step="0.0001" min="-90" max="90" id="input-lat" name="lat" placeholder="40.4168">
+              </div>
+              <div class="field">
+                <label for="input-lon">Longitud (°E positivo / °O negativo)</label>
+                <input type="number" step="0.0001" min="-180" max="180" id="input-lon" name="lon" placeholder="-3.7038">
+              </div>
+              <div class="field">
+                <label for="input-tz">Zona horaria IANA</label>
+                <input type="text" id="input-tz" name="timezone" placeholder="Europe/Madrid" autocorrect="off" autocapitalize="none" spellcheck="false">
+              </div>
+            </div>
+          </details>
+
+          <div class="form-actions">
+            <button type="submit" id="btn-calculate" class="btn btn-primary">Calcular carta natal</button>
+            <button type="button" id="btn-save-profile" class="btn btn-secondary">Guardar en mis perfiles</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Resultados de la Carta Natal -->
+      <div id="chart-results" class="chart-results" hidden>
+        <!-- Barra de acciones imprimible / copiar Markdown -->
+        <div class="chart-actions-bar no-print">
+          <div class="chart-actions-copy">
+            <strong id="chart-result-title">Ficha de tu carta natal</strong>
+            <span class="muted-note">Puedes imprimirla en limpio o copiar un resumen en Markdown con bibliografía completa.</span>
+          </div>
+          <div class="chart-actions-btns">
+            <button type="button" id="btn-print-chart" class="btn btn-secondary btn-sm">Imprimir / Guardar PDF</button>
+            <button type="button" id="btn-copy-summary" class="btn btn-secondary btn-sm">Copiar resumen con fuentes</button>
+          </div>
+        </div>
+
+        <!-- Barra de metadatos astronómicos -->
+        <section class="meta-strip" aria-label="Datos técnicos del cálculo">
+          <div id="chart-meta-items" class="meta-items"></div>
+          <div id="chart-house-note" class="info-note-banner" hidden></div>
+        </section>
+
+        <!-- Los Tres Grandes + Medio Cielo -->
+        <section class="section-block" aria-labelledby="big-three-heading">
+          <div class="section-heading-row">
+            <div>
+              <h2 id="big-three-heading">Los Tres Grandes: tu punto de partida</h2>
+              <p class="section-subtitle">Si estás empezando en astrología, estas tres posiciones resumen el corazón de tu carta antes de entrar en detalles.</p>
+            </div>
+          </div>
+          <div id="big-three-grid" class="big-three-grid"></div>
+          <div id="midheaven-container" class="midheaven-container" hidden></div>
+        </section>
+
+        <!-- Rueda Natal Interactiva + Inspector -->
+        <section class="section-block" aria-labelledby="wheel-section-heading">
+          <div class="section-heading-row">
+            <div>
+              <h2 id="wheel-section-heading">Mapa celeste interactivo</h2>
+              <p class="section-subtitle">Haz clic en cualquier planeta o línea de aspecto dentro de la rueda para leer su explicación en lenguaje sencillo y sus fuentes.</p>
+            </div>
+            <div class="wheel-legend" aria-label="Leyenda de aspectos">
+              <span class="legend-dot dot-harmonic">Trígono / Sextil (fluidez)</span>
+              <span class="legend-dot dot-dynamic">Cuadratura / Oposición (tensión creativa)</span>
+              <span class="legend-dot dot-neutral">Conjunción (fusión)</span>
+            </div>
+          </div>
+
+          <div class="wheel-workspace">
+            <figure class="wheel-figure card">
+              <div id="chart-wheel-container" class="wheel-canvas-wrap"></div>
+              <figcaption id="wheel-caption">Carta natal tropical geocéntrica calculada con Swiss Ephemeris.</figcaption>
+            </figure>
+
+            <aside class="inspector-card card" aria-labelledby="inspector-title">
+              <div id="inspector-content" class="inspector-body">
+                <h3 id="inspector-title">Selecciona un planeta en la rueda</h3>
+                <p>Pulsa cualquier símbolo planetario en el mapa celeste o en la tabla inferior para explorar su significado, su base astronómica y sus fuentes bibliográficas.</p>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- Balance de Elementos y Modalidades + Secta -->
+        <section class="section-block" aria-labelledby="balance-heading">
+          <h2 id="balance-heading">Equilibrio de elementos y ritmos</h2>
+          <div id="balance-grid" class="balance-grid"></div>
+        </section>
+
+        <!-- Explorador detallado: Planetas / Casas / Aspectos -->
+        <section class="section-block card" aria-labelledby="details-explorer-heading">
+          <div class="explorer-head">
+            <div>
+              <h2 id="details-explorer-heading">Detalle completo de tu carta</h2>
+              <p class="card-subtitle">Alternativa tabular completa y accesible del mapa celeste. Haz clic en una fila para ver la lectura ampliada en el panel.</p>
+            </div>
+            <div class="subtab-bar no-print" role="tablist" aria-label="Tablas de la carta">
+              <button type="button" role="tab" class="subtab-btn" aria-selected="true" data-subtab="planetas">Planetas</button>
+              <button type="button" role="tab" class="subtab-btn" aria-selected="false" data-subtab="casas">12 Casas</button>
+              <button type="button" role="tab" class="subtab-btn" aria-selected="false" data-subtab="aspectos">Aspectos</button>
+              <button type="button" role="tab" class="subtab-btn" aria-selected="false" data-subtab="transitos">Tus Tránsitos Hoy</button>
+            </div>
+          </div>
+
+          <div id="subpanel-planetas" class="subpanel"></div>
+          <div id="subpanel-casas" class="subpanel" hidden></div>
+          <div id="subpanel-aspectos" class="subpanel" hidden></div>
+          <div id="subpanel-transitos" class="subpanel" hidden></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ==================== VISTA 2: ALMANAQUE VIVO HOY ==================== -->
+    <section id="view-cielo" class="view-panel" role="tabpanel" aria-labelledby="tab-cielo" hidden>
+      <div class="view-header">
+        <p class="eyebrow">Almanaque vivo permanente · Efemérides en tiempo real y próximos 30 días</p>
+        <h2>Almanaque celeste de hoy y próximo mes</h2>
+        <p class="lead">
+          Temporada solar en curso, fase lunar, retrogradaciones activas, lunaciones exactas (Luna Nueva y Luna Llena),
+          ingresos planetarios, estaciones y puentes editoriales con las tradiciones védica, china, tarot y pensamiento crítico.
+        </p>
+      </div>
+      <div id="sky-today-content" class="stack-lg">
+        <p class="muted-note">Calculando almanaque astronómico…</p>
+      </div>
+    </section>
+
+    <!-- ==================== VISTA 3: ATLAS ENCICLOPÉDICO ==================== -->
+    <section id="view-atlas" class="view-panel" role="tabpanel" aria-labelledby="tab-atlas" hidden>
+      <div class="view-header">
+        <p class="eyebrow">Enciclopedia abierta · Explora sin calcular carta previa</p>
+        <h2>Atlas de Signos, Planetas, Casas y Aspectos</h2>
+        <p class="lead">
+          Consulta en lenguaje claro los fundamentos de la astrología occidental comparando la tradición clásica
+          (Ptolomeo, Valens, Lilly) con el enfoque psicológico contemporáneo (Rudhyar, Arroyo, Greene), con todas sus fuentes citadas.
+        </p>
+      </div>
+
+      <section class="card atlas-toolbar-card" aria-label="Filtros del Atlas">
+        <div class="explorer-head" style="margin-bottom:0">
+          <div class="subtab-bar" role="tablist" aria-label="Categorías del Atlas">
+            <button type="button" role="tab" class="atlas-tab-btn" aria-selected="true" data-atlas-tab="signs">12 Signos</button>
+            <button type="button" role="tab" class="atlas-tab-btn" aria-selected="false" data-atlas-tab="planets">11 Planetas</button>
+            <button type="button" role="tab" class="atlas-tab-btn" aria-selected="false" data-atlas-tab="houses">12 Casas</button>
+            <button type="button" role="tab" class="atlas-tab-btn" aria-selected="false" data-atlas-tab="aspects">5 Aspectos</button>
+          </div>
+          <search>
+            <label for="atlas-search" class="visually-hidden">Buscar en el Atlas</label>
+            <input type="search" id="atlas-search" class="search-input" placeholder="Buscar signo, planeta, casa o tema…">
+          </search>
+        </div>
+      </section>
+
+      <div id="atlas-content" class="atlas-content">
+        <p class="muted-note">Cargando catálogo del Atlas…</p>
+      </div>
+    </section>
+
+    <!-- ==================== VISTA 4: SINASTRÍA EDUCATIVA ==================== -->
+    <section id="view-sinastria" class="view-panel" role="tabpanel" aria-labelledby="tab-sinastria" hidden>
+      <div class="view-header">
+        <p class="eyebrow">Astrología relacional humanista · Sin porcentajes deterministas</p>
+        <h2>Sinastría educativa entre dos cartas</h2>
+        <p class="lead">
+          Compara dos cartas natales para explorar afinidades espontáneas, áreas de intensidad compartida y contrastes de ritmo
+          que invitan al diálogo — nunca puntuaciones rígidas de «compatibilidad».
+        </p>
+      </div>
+
+      <section class="card form-card" aria-labelledby="synastry-form-title">
+        <div class="card-head-row">
+          <div>
+            <h3 id="synastry-form-title">Selecciona o introduce dos cartas</h3>
+            <p class="card-subtitle">Puedes elegir cualquiera de tus perfiles guardados en este navegador o escribir dos fechas manualmente.</p>
+          </div>
+          <div class="quick-actions">
+            <button type="button" id="btn-synastry-example" class="btn btn-ghost">Probar comparación de ejemplo</button>
+          </div>
+        </div>
+
+        <form id="synastry-form" novalidate>
+          <div id="synastry-form-error" class="alert-banner" role="alert" hidden></div>
+
+          <div class="synastry-inputs-grid">
+            <!-- Persona A -->
+            <fieldset class="synastry-person-box">
+              <legend>Persona A</legend>
+              <div class="field">
+                <label for="syn-a-profile">Cargar desde mis perfiles</label>
+                <select id="syn-a-profile" class="syn-profile-select" data-syn-target="a">
+                  <option value="">— Introducir datos manualmente —</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="syn-a-nombre">Nombre o etiqueta</label>
+                <input type="text" id="syn-a-nombre" value="Persona A" maxlength="80">
+              </div>
+              <div class="form-grid compact-grid" style="margin-top:0">
+                <div class="field">
+                  <label for="syn-a-fecha">Fecha <span aria-hidden="true">*</span></label>
+                  <input type="date" id="syn-a-fecha" required min="1800-01-01" max="2150-12-31">
+                </div>
+                <div class="field">
+                  <label for="syn-a-hora">Hora (24 h)</label>
+                  <input type="time" id="syn-a-hora" value="12:00">
+                </div>
+              </div>
+              <div class="checkbox-row">
+                <input type="checkbox" id="syn-a-unknown">
+                <label for="syn-a-unknown">Hora desconocida (etiquetará aspectos lunares como aproximados)</label>
+              </div>
+              <div class="field">
+                <label for="syn-a-ciudad">Ciudad <span aria-hidden="true">*</span></label>
+                <input type="text" id="syn-a-ciudad" list="cities-datalist" value="Madrid, España" required>
+              </div>
+              <details class="advanced-details">
+                <summary>Coordenadas manuales Persona A (opcional)</summary>
+                <div class="form-grid compact-grid">
+                  <div class="field">
+                    <label for="syn-a-lat">Latitud</label>
+                    <input type="number" step="0.0001" min="-90" max="90" id="syn-a-lat" placeholder="40.4168">
+                  </div>
+                  <div class="field">
+                    <label for="syn-a-lon">Longitud</label>
+                    <input type="number" step="0.0001" min="-180" max="180" id="syn-a-lon" placeholder="-3.7038">
+                  </div>
+                  <div class="field">
+                    <label for="syn-a-tz">Zona IANA</label>
+                    <input type="text" id="syn-a-tz" placeholder="Europe/Madrid">
+                  </div>
+                </div>
+              </details>
+            </fieldset>
+
+            <!-- Persona B -->
+            <fieldset class="synastry-person-box">
+              <legend>Persona B</legend>
+              <div class="field">
+                <label for="syn-b-profile">Cargar desde mis perfiles</label>
+                <select id="syn-b-profile" class="syn-profile-select" data-syn-target="b">
+                  <option value="">— Introducir datos manualmente —</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="syn-b-nombre">Nombre o etiqueta</label>
+                <input type="text" id="syn-b-nombre" value="Persona B" maxlength="80">
+              </div>
+              <div class="form-grid compact-grid" style="margin-top:0">
+                <div class="field">
+                  <label for="syn-b-fecha">Fecha <span aria-hidden="true">*</span></label>
+                  <input type="date" id="syn-b-fecha" required min="1800-01-01" max="2150-12-31">
+                </div>
+                <div class="field">
+                  <label for="syn-b-hora">Hora (24 h)</label>
+                  <input type="time" id="syn-b-hora" value="12:00">
+                </div>
+              </div>
+              <div class="checkbox-row">
+                <input type="checkbox" id="syn-b-unknown">
+                <label for="syn-b-unknown">Hora desconocida (etiquetará aspectos lunares como aproximados)</label>
+              </div>
+              <div class="field">
+                <label for="syn-b-ciudad">Ciudad <span aria-hidden="true">*</span></label>
+                <input type="text" id="syn-b-ciudad" list="cities-datalist" value="Buenos Aires, Argentina" required>
+              </div>
+              <details class="advanced-details">
+                <summary>Coordenadas manuales Persona B (opcional)</summary>
+                <div class="form-grid compact-grid">
+                  <div class="field">
+                    <label for="syn-b-lat">Latitud</label>
+                    <input type="number" step="0.0001" min="-90" max="90" id="syn-b-lat" placeholder="-34.6037">
+                  </div>
+                  <div class="field">
+                    <label for="syn-b-lon">Longitud</label>
+                    <input type="number" step="0.0001" min="-180" max="180" id="syn-b-lon" placeholder="-58.3816">
+                  </div>
+                  <div class="field">
+                    <label for="syn-b-tz">Zona IANA</label>
+                    <input type="text" id="syn-b-tz" placeholder="America/Argentina/Buenos_Aires">
+                  </div>
+                </div>
+              </details>
+            </fieldset>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="btn-calc-synastry" class="btn btn-primary">Comparar cartas (Sinastría)</button>
+          </div>
+        </form>
+      </section>
+
+      <div id="synastry-results" class="stack-lg section-block" hidden></div>
+    </section>
+
+    <!-- ==================== VISTA 5: OTRAS ESCUELAS ==================== -->
+    <section id="view-escuelas" class="view-panel" role="tabpanel" aria-labelledby="tab-escuelas" hidden>
+      <div class="view-header">
+        <p class="eyebrow">Perspectiva comparada · Transparencia cultural</p>
+        <h2>Occidental, Védica (Jyotish) y China (BaZi)</h2>
+        <p class="lead">
+          ¿Por qué tu signo cambia según la tradición? Aquí comparamos tu misma fecha y hora de nacimiento en tres sistemas
+          históricos, explicando las razones astronómicas y calendáricas de cada diferencia.
+        </p>
+      </div>
+      <div id="schools-content" class="stack-lg">
+        <div class="card empty-state">
+          <h3>Calcula primero una carta natal</h3>
+          <p>Introduce una fecha en <strong>Mi Carta</strong> (o carga el ejemplo) para ver tu comparación completa en Jyotish Sidéreo (con tu Nakshatra lunar) y BaZi (Cuatro Pilares del Destino).</p>
+          <button type="button" class="btn btn-primary" data-jump-view="carta">Ir a Mi Carta</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VISTA 6: TAROT REFLEXIVO ==================== -->
+    <section id="view-tarot" class="view-panel" role="tabpanel" aria-labelledby="tab-tarot" hidden>
+      <div class="view-header">
+        <p class="eyebrow">Simbolismo iconográfico · A. E. Waite &amp; P. C. Smith (1910)</p>
+        <h2>Tarot como espejo reflexivo</h2>
+        <p class="lead">
+          Los 22 Arcanos Mayores completos en español, planteados como disparadores de introspección y preguntas honestas — nunca como sentencias sobre el futuro.
+        </p>
+      </div>
+
+      <section class="card tarot-controls-card" aria-label="Configurar tirada de tarot">
+        <div class="tarot-controls">
+          <fieldset class="inline-radios">
+            <legend>Tipo de tirada</legend>
+            <label><input type="radio" name="tarot-count" value="1"> 1 carta (Espejo del día)</label>
+            <label><input type="radio" name="tarot-count" value="3" checked> 3 cartas (Situación · Desafío · Consejo)</label>
+          </fieldset>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="tarot-reversed" checked>
+            Incluir cartas invertidas (matiz interior)
+          </label>
+          <button type="button" id="btn-draw-tarot" class="btn btn-primary">Sacar cartas</button>
+        </div>
+      </section>
+
+      <div id="tarot-results" class="tarot-results"></div>
+    </section>
+
+    <!-- ==================== VISTA 7: DIARIO & AUDITORÍA ==================== -->
+    <section id="view-diario" class="view-panel" role="tabpanel" aria-labelledby="tab-diario" hidden>
+      <div class="view-header">
+        <div class="card-head-row" style="margin-bottom:0.5rem">
+          <div>
+            <p class="eyebrow">Pensamiento crítico · Efecto Barnum / Forer</p>
+            <h2>Diario personal y auditoría con grupo de control</h2>
+          </div>
+          <div class="backup-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-backup-export>Exportar respaldo JSON</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-backup-import>Importar JSON</button>
+          </div>
+        </div>
+        <p class="lead">
+          La mejor forma de usar la astrología con criterio propio es comprobarla. Anota un tránsito o reflexión con fecha límite y, si quieres,
+          genera automáticamente un <strong>enunciado de control aleatorio</strong> para comparar con honestidad cuánto acierta cada uno en tu experiencia real.
+          Tus perfiles y diario se guardan en privado en este navegador (con copia de seguridad JSON exportable).
+        </p>
+      </div>
+
+      <div id="audit-stats-grid" class="stats-grid"></div>
+
+      <div class="journal-layout">
+        <section class="card" aria-labelledby="journal-form-heading">
+          <h3 id="journal-form-heading">Nuevo registro en tu diario</h3>
+          <form id="journal-form" novalidate>
+            <div id="journal-form-error" class="alert-banner" role="alert" hidden></div>
+            <div class="field">
+              <label for="j-escuela">Escuela / origen</label>
+              <select id="j-escuela" name="escuela">
+                <option value="occidental">Astrología Occidental (tránsito / carta)</option>
+                <option value="vedica">Astrología Védica (Jyotish)</option>
+                <option value="china_bazi">Astrología China (BaZi)</option>
+                <option value="tarot">Tarot Reflexivo</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="j-evento">Evento astronómico o carta <span class="opt-tag">(opcional)</span></label>
+              <input type="text" id="j-evento" name="evento_astronomico" maxlength="160" placeholder="Ej. Mercurio trígono mi Sol natal">
+            </div>
+            <div class="field">
+              <label for="j-categoria">Área de vida</label>
+              <select id="j-categoria" name="categoria">
+                <option value="personal">Personal / Autoconocimiento</option>
+                <option value="vinculos">Vínculos y relaciones</option>
+                <option value="trabajo">Trabajo y proyectos</option>
+                <option value="creatividad">Creatividad</option>
+                <option value="bienestar">Bienestar y rutina</option>
+                <option value="general">General</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="j-enunciado">Hipótesis o nota concreta y verificable <span aria-hidden="true">*</span></label>
+              <textarea id="j-enunciado" name="enunciado_es" rows="3" required minlength="4" maxlength="500" placeholder="Escribe algo concreto que puedas revisar al terminar la semana…"></textarea>
+            </div>
+            <div class="form-grid compact-grid">
+              <div class="field">
+                <label for="j-inicio">Desde</label>
+                <input type="date" id="j-inicio" name="ventana_inicio">
+              </div>
+              <div class="field">
+                <label for="j-fin">Revisar antes del</label>
+                <input type="date" id="j-fin" name="ventana_fin">
+              </div>
+            </div>
+            <div class="checkbox-row field">
+              <input type="checkbox" id="j-control" name="crear_control_pareado" checked>
+              <label for="j-control">Añadir enunciado de control aleatorio pareado (recomendado)</label>
+            </div>
+            <button type="submit" class="btn btn-primary">Guardar en el diario</button>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="journal-list-heading">
+          <h3 id="journal-list-heading">Historial de registros</h3>
+          <div id="journal-list" class="journal-list">
+            <p class="muted-note">Cargando diario…</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ==================== VISTA 8: GLOSARIO Y FUENTES ==================== -->
+    <section id="view-fuentes" class="view-panel" role="tabpanel" aria-labelledby="tab-fuentes" hidden>
+      <div class="view-header">
+        <p class="eyebrow">Transparencia metodológica · Lectura informada</p>
+        <h2>Glosario para no especialistas y biblioteca de fuentes</h2>
+        <p class="lead">
+          Toda afirmación de AstroLab Open indica si proviene de efemérides astronómicas verificables, de textos clásicos,
+          de la astrología psicológica moderna o del marco de pensamiento crítico.
+        </p>
+      </div>
+
+      <section class="card section-block" aria-labelledby="glossary-heading">
+        <div class="card-head-row">
+          <div>
+            <h3 id="glossary-heading">Glosario esencial en español claro</h3>
+            <p class="card-subtitle">Busca cualquier término que te suene técnico: ascendente, orbe, retrógrado, ayanamsa, casas, tarot, transpersonales…</p>
+          </div>
+          <search>
+            <label for="glossary-search" class="visually-hidden">Buscar término en el glosario</label>
+            <input type="search" id="glossary-search" class="search-input" placeholder="Filtrar términos…">
+          </search>
+        </div>
+        <div id="glossary-grid" class="glossary-grid"></div>
+      </section>
+
+      <section class="section-block" aria-labelledby="sources-library-heading">
+        <h3 id="sources-library-heading">Biblioteca de fuentes primarias citadas</h3>
+        <p class="section-subtitle">Catálogo completo de las 13 obras y motores astronómicos que respaldan cada explicación de esta web.</p>
+        <div id="sources-grid" class="sources-grid"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>
+        <strong>AstroLab Open</strong> · Uso personal y educativo. Cálculos astronómicos por
+        <button type="button" class="cite-link" data-source-id="SWISS">Swiss Ephemeris (Moshier / JPL)</button>.
+        Tus perfiles y diario se guardan en privado en este navegador (con copia de seguridad JSON exportable).
+        Las interpretaciones reflejan tradiciones simbólicas históricas y psicológicas citadas explícitamente; no sustituyen criterio médico, financiero ni legal.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Modal nativo accesible para consultar cualquier fuente citada -->
+  <dialog id="source-dialog" class="source-dialog" aria-labelledby="source-dialog-title" closedby="any">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <span id="source-dialog-badge" class="epist-badge"></span>
+        <button type="button" id="source-dialog-close" class="icon-btn" aria-label="Cerrar ficha de fuente">✕</button>
+      </div>
+      <h2 id="source-dialog-title"></h2>
+      <dl class="source-meta-dl">
+        <div>
+          <dt>Autor / Origen</dt>
+          <dd id="source-dialog-author"></dd>
+        </div>
+        <div>
+          <dt>Época / Año</dt>
+          <dd id="source-dialog-year"></dd>
+        </div>
+        <div>
+          <dt>Tradición</dt>
+          <dd id="source-dialog-tradition"></dd>
+        </div>
+      </dl>
+      <p id="source-dialog-summary" class="dialog-summary"></p>
+      <div class="dialog-footer">
+        <a id="source-dialog-url" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Consultar referencia externa ↗</a>
+        <form method="dialog">
+          <button type="submit" class="btn btn-primary">Entendido</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

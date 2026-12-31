@@ -1,0 +1,2452 @@
+/**
+ * AstroLab Open — Frontend ES Module
+ * Connects editorial UI with FastAPI backend, native <dialog> source citations,
+ * interactive SVG chart wheel, Living Almanac, Encyclopedic Atlas, Educational
+ * Synastry, Multi-School Comparator, Tarot, Private Browser Storage (with JSON
+ * Export/Import) & Glossary.
+ */
+
+import { renderNatalWheel } from "/static/js/chart-wheel.js";
+
+const STORAGE_KEYS = {
+  profiles: "astrolab_v1_profiles",
+  journal: "astrolab_v1_journal",
+  theme: "astrolab-theme",
+};
+
+const RANDOM_CONTROL_STATEMENTS = [
+  "En estos días surgirá una conversación inesperada que aclarará un asunto pendiente.",
+  "Notarás una necesidad mayor de ordenar tus tiempos o descansar del ruido habitual.",
+  "Un detalle práctico pequeño requerirá revisión antes de dar por cerrada una tarea.",
+  "Sentirás impulso de retomar un proyecto personal o idea que habías postergado.",
+  "Una persona cercana reflejará una preocupación parecida a la tuya, abriendo diálogo útil.",
+  "Te convendrá equilibrar entusiasmo con paciencia frente a una decisión cotidiana.",
+];
+
+const state = {
+  cities: [],
+  sourcesMap: new Map(),
+  currentData: null, // { carta_natal, escuelas, transitos_hoy }
+  almanacData: null,
+  atlasData: null,
+  atlasTab: "signs",
+  atlasQuery: "",
+  glossaryLoaded: false,
+  profiles: [],
+  journal: [],
+};
+
+// =========================================================================
+// Helpers
+// =========================================================================
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function announce(msg) {
+  const region = document.getElementById("live-status");
+  if (!region) return;
+  region.textContent = "";
+  setTimeout(() => {
+    region.textContent = msg;
+  }, 40);
+}
+
+async function api(url, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (options.body && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+  const res = await fetch(url, {
+    ...options,
+    headers,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.detail || `Error HTTP ${res.status}`);
+  }
+  return data;
+}
+
+function renderSourceChips(sources = []) {
+  if (!sources || !sources.length) return "";
+  return `
+    <div class="sources-row" aria-label="Fuentes citadas">
+      ${sources
+        .map(
+          (s) =>
+            `<button type="button" class="cite-chip" data-source-id="${escapeHtml(s.id)}">${escapeHtml(s.short)}</button>`
+        )
+        .join("")}
+    </div>
+  `;
+}
+
+function showFormError(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!msg) {
+    el.hidden = true;
+    el.textContent = "";
+  } else {
+    el.hidden = false;
+    el.textContent = msg;
+  }
+}
+
+function formatDateInTimeZone(dateObj, timeZone) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(dateObj);
+    const get = (type) => parts.find((p) => p.type === type)?.value || "00";
+    const hour = get("hour") === "24" ? "00" : get("hour");
+    return {
+      fecha: `${get("year")}-${get("month")}-${get("day")}`,
+      hora: `${hour}:${get("minute")}`,
+    };
+  } catch {
+    const pad = (n) => String(n).padStart(2, "0");
+    return {
+      fecha: `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}`,
+      hora: `${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`,
+    };
+  }
+}
+
+function matchCityByInput(rawInput) {
+  const cleaned = String(rawInput || "").trim().toLowerCase();
+  if (!cleaned) return null;
+  const firstPart = cleaned.split(",")[0].trim();
+  return (
+    state.cities.find(
+      (c) =>
+        `${c.name}, ${c.country}`.toLowerCase() === cleaned ||
+        c.name.toLowerCase() === cleaned ||
+        c.name.toLowerCase() === firstPart
+    ) || null
+  );
+}
+
+// =========================================================================
+// Private Browser Persistence (localStorage + JSON Export/Import)
+// =========================================================================
+function readStorageArray(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStorageArray(key, arr) {
+  try {
+    localStorage.setItem(key, JSON.stringify(arr));
+  } catch (err) {
+    console.error("Error escribiendo en localStorage:", err);
+  }
+}
+
+function generateLocalId(prefix = "loc") {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function exportPrivateBackup() {
+  const payload = {
+    app: "AstroLab Open",
+    schema_version: 1,
+    exported_at: new Date().toISOString(),
+    profiles: state.profiles,
+    journal: state.journal,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `astrolab-respaldo-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  announce("Copia de seguridad JSON descargada.");
+}
+
+async function importPrivateBackup(file) {
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object") {
+      throw new Error("El archivo no tiene formato JSON válido.");
+    }
+    const incomingProfiles = Array.isArray(parsed.profiles) ? parsed.profiles : [];
+    const incomingJournal = Array.isArray(parsed.journal) ? parsed.journal : [];
+
+    if (!incomingProfiles.length && !incomingJournal.length) {
+      throw new Error("El respaldo no contiene perfiles ni registros de diario.");
+    }
+
+    const existingProfileIds = new Set(state.profiles.map((p) => String(p.id)));
+    for (const prof of incomingProfiles) {
+      if (!prof || !prof.fecha) continue;
+      const pid = prof.id ? String(prof.id) : generateLocalId("prof");
+      if (!existingProfileIds.has(pid)) {
+        state.profiles.unshift({
+          ...prof,
+          id: pid,
+          nombre: String(prof.nombre || `Carta ${prof.fecha}`).slice(0, 80),
+        });
+        existingProfileIds.add(pid);
+      }
+    }
+
+    const existingJournalIds = new Set(state.journal.map((r) => String(r.id)));
+    for (const rec of incomingJournal) {
+      if (!rec || !rec.enunciado_es) continue;
+      const rid = rec.id ? String(rec.id) : generateLocalId("jrn");
+      if (!existingJournalIds.has(rid)) {
+        state.journal.unshift({ ...rec, id: rid });
+        existingJournalIds.add(rid);
+      }
+    }
+
+    writeStorageArray(STORAGE_KEYS.profiles, state.profiles);
+    writeStorageArray(STORAGE_KEYS.journal, state.journal);
+    renderProfiles();
+    syncSynastryProfileSelects();
+    renderJournalView();
+    announce(
+      `Respaldo importado: ${incomingProfiles.length} perfiles y ${incomingJournal.length} registros revisados.`
+    );
+  } catch (err) {
+    showFormError("natal-form-error", `No se pudo importar el respaldo: ${err.message}`);
+    showFormError("journal-form-error", `No se pudo importar el respaldo: ${err.message}`);
+  }
+}
+
+function initBackupControls() {
+  const fileInput = document.getElementById("backup-import-input");
+  document.querySelectorAll("[data-backup-export]").forEach((btn) => {
+    btn.addEventListener("click", exportPrivateBackup);
+  });
+  document.querySelectorAll("[data-backup-import]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      fileInput.value = "";
+      fileInput.click();
+    });
+  });
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (file) importPrivateBackup(file);
+  });
+}
+
+// =========================================================================
+// Theme Toggle
+// =========================================================================
+function initTheme() {
+  const toggle = document.getElementById("theme-toggle");
+  const saved = localStorage.getItem(STORAGE_KEYS.theme);
+  const initial = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
+  const applyTheme = (theme) => {
+    document.documentElement.dataset.theme = theme;
+    const isDark = theme === "dark";
+    toggle.setAttribute("aria-pressed", String(isDark));
+    toggle.setAttribute("aria-label", isDark ? "Cambiar a modo diurno" : "Cambiar a modo nocturno");
+    toggle.querySelector(".theme-icon").textContent = isDark ? "☀" : "☾";
+    toggle.querySelector(".theme-label").textContent = isDark ? "Diurno" : "Nocturno";
+  };
+
+  applyTheme(initial);
+
+  toggle.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    localStorage.setItem(STORAGE_KEYS.theme, next);
+    applyTheme(next);
+  });
+}
+
+// =========================================================================
+// Source Citation Modal (<dialog>)
+// =========================================================================
+async function loadSourcesCatalog() {
+  try {
+    const { fuentes } = await api("/api/fuentes");
+    fuentes.forEach((f) => state.sourcesMap.set(f.id, f));
+    renderSourcesLibrary(fuentes);
+  } catch (err) {
+    console.error("Error cargando fuentes:", err);
+  }
+}
+
+function openSourceDialog(sourceId) {
+  const src = state.sourcesMap.get(sourceId);
+  if (!src) return;
+  const dialog = document.getElementById("source-dialog");
+  const badge = document.getElementById("source-dialog-badge");
+  badge.className = `epist-badge epist-${src.epistemology}`;
+  badge.textContent = src.epistemology_label;
+
+  document.getElementById("source-dialog-title").textContent = src.title;
+  document.getElementById("source-dialog-author").textContent = src.author;
+  document.getElementById("source-dialog-year").textContent = src.year;
+  document.getElementById("source-dialog-tradition").textContent = src.tradition;
+  document.getElementById("source-dialog-summary").textContent = src.summary;
+
+  const link = document.getElementById("source-dialog-url");
+  if (src.url) {
+    link.href = src.url;
+    link.hidden = false;
+  } else {
+    link.hidden = true;
+  }
+
+  dialog.showModal();
+}
+
+function initSourceDialogDelegation() {
+  const dialog = document.getElementById("source-dialog");
+  document.getElementById("source-dialog-close").addEventListener("click", () => dialog.close());
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-source-id]");
+    if (trigger) {
+      openSourceDialog(trigger.dataset.sourceId);
+    }
+  });
+}
+
+// =========================================================================
+// Top-Level View Navigation (Accessible Tabs + Keyboard Arrow/Home/End)
+// =========================================================================
+const VIEW_TITLES = {
+  carta: "Mi Carta Natal | AstroLab Open",
+  cielo: "Almanaque Celeste Hoy | AstroLab Open",
+  atlas: "Atlas de Signos, Planetas, Casas y Aspectos | AstroLab Open",
+  sinastria: "Sinastría Educativa | AstroLab Open",
+  escuelas: "Otras Escuelas (Védica y BaZi) | AstroLab Open",
+  tarot: "Tarot Reflexivo | AstroLab Open",
+  diario: "Diario y Auditoría Personal | AstroLab Open",
+  fuentes: "Glosario y Fuentes | AstroLab Open",
+};
+
+function switchView(viewName) {
+  const tabs = Array.from(document.querySelectorAll('.primary-nav [role="tab"]'));
+  tabs.forEach((t) => {
+    const active = t.dataset.view === viewName;
+    t.setAttribute("aria-selected", String(active));
+    if (active) {
+      t.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  });
+
+  document.querySelectorAll(".view-panel").forEach((panel) => {
+    panel.hidden = panel.id !== `view-${viewName}`;
+  });
+
+  document.title = VIEW_TITLES[viewName] || "AstroLab Open";
+
+  if (viewName === "cielo" && !state.almanacData) {
+    loadLivingAlmanac();
+  }
+  if (viewName === "atlas" && !state.atlasData) {
+    loadAtlasCatalog();
+  }
+  if (viewName === "diario") {
+    renderJournalView();
+  }
+  if (viewName === "fuentes" && !state.glossaryLoaded) {
+    loadGlossary();
+  }
+}
+
+function initNavigation() {
+  const tabs = Array.from(document.querySelectorAll('.primary-nav [role="tab"]'));
+  tabs.forEach((tab, idx) => {
+    tab.addEventListener("click", () => switchView(tab.dataset.view));
+    tab.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        const next = tabs[(idx + 1) % tabs.length];
+        next.focus();
+        switchView(next.dataset.view);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
+        prev.focus();
+        switchView(prev.dataset.view);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        tabs[0].focus();
+        switchView(tabs[0].dataset.view);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        tabs[tabs.length - 1].focus();
+        switchView(tabs[tabs.length - 1].dataset.view);
+      }
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    const jump = e.target.closest("[data-view-link], [data-jump-view]");
+    if (!jump) return;
+    e.preventDefault();
+    const target = jump.dataset.viewLink || jump.dataset.jumpView;
+    switchView(target);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+}
+
+// =========================================================================
+// Cities & Private Profiles (localStorage primary)
+// =========================================================================
+async function loadCities() {
+  try {
+    const { ciudades } = await api("/api/ciudades?limit=80");
+    state.cities = ciudades;
+    const datalist = document.getElementById("cities-datalist");
+    datalist.innerHTML = ciudades
+      .map((c) => `<option value="${escapeHtml(c.name)}, ${escapeHtml(c.country)}"></option>`)
+      .join("");
+  } catch (err) {
+    console.error("Error cargando ciudades:", err);
+  }
+}
+
+function syncCityCoordinates(cityId = "input-ciudad", latId = "input-lat", lonId = "input-lon", tzId = "input-tz") {
+  const inputEl = document.getElementById(cityId);
+  if (!inputEl) return;
+  const matched = matchCityByInput(inputEl.value);
+  if (matched) {
+    document.getElementById(latId).value = matched.lat;
+    document.getElementById(lonId).value = matched.lon;
+    document.getElementById(tzId).value = matched.tz;
+  }
+}
+
+function loadProfiles() {
+  state.profiles = readStorageArray(STORAGE_KEYS.profiles);
+  renderProfiles();
+  syncSynastryProfileSelects();
+}
+
+function renderProfiles() {
+  const container = document.getElementById("profiles-list");
+  if (!state.profiles.length) {
+    container.innerHTML = `<p class="muted-note">Todavía no guardaste perfiles en este navegador. Calcula tu carta y pulsa <strong>Guardar en mis perfiles</strong> para acceder en un clic.</p>`;
+    return;
+  }
+
+  container.innerHTML = state.profiles
+    .map(
+      (p) => `
+      <div class="profile-pill">
+        <button type="button" class="profile-pill-load" data-profile-id="${escapeHtml(p.id)}">
+          <strong>${escapeHtml(p.nombre)}</strong>
+          <small>${escapeHtml(p.fecha)}${p.hora_desconocida ? " · hora s/d" : ` · ${escapeHtml(p.hora || "")}`}</small>
+        </button>
+        <button type="button" class="profile-pill-del" data-delete-profile="${escapeHtml(p.id)}" aria-label="Eliminar perfil ${escapeHtml(p.nombre)}">✕</button>
+      </div>
+    `
+    )
+    .join("");
+
+  container.querySelectorAll(".profile-pill-load").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const prof = state.profiles.find((p) => String(p.id) === btn.dataset.profileId);
+      if (!prof) return;
+      fillBirthForm(prof);
+      calculateFromForm();
+    });
+  });
+
+  container.querySelectorAll(".profile-pill-del").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.deleteProfile;
+      state.profiles = state.profiles.filter((p) => String(p.id) !== String(id));
+      writeStorageArray(STORAGE_KEYS.profiles, state.profiles);
+      announce("Perfil eliminado de este navegador.");
+      renderProfiles();
+      syncSynastryProfileSelects();
+    });
+  });
+}
+
+function fillBirthForm(prof) {
+  document.getElementById("input-nombre").value = prof.nombre || "";
+  document.getElementById("input-fecha").value = prof.fecha || "";
+  const unknown = Boolean(prof.hora_desconocida);
+  const chk = document.getElementById("input-hora-desconocida");
+  chk.checked = unknown;
+  const timeInput = document.getElementById("input-hora");
+  timeInput.disabled = unknown;
+  timeInput.value = unknown ? "" : prof.hora || "12:00";
+  document.getElementById("input-ciudad").value = prof.ciudad || "Madrid, España";
+  document.getElementById("input-lat").value = prof.lat ?? "";
+  document.getElementById("input-lon").value = prof.lon ?? "";
+  document.getElementById("input-tz").value = prof.timezone || "";
+  const radio = document.querySelector(`input[name="sistema_casas"][value="${prof.sistema_casas || "whole_sign"}"]`);
+  if (radio) radio.checked = true;
+}
+
+// =========================================================================
+// Natal Chart Form, Rendering, Print & Copy Markdown Summary
+// =========================================================================
+function readBirthFormPayload() {
+  const fecha = document.getElementById("input-fecha").value.trim();
+  const horaDesconocida = document.getElementById("input-hora-desconocida").checked;
+  const hora = horaDesconocida ? null : document.getElementById("input-hora").value.trim() || "12:00";
+  const ciudad = document.getElementById("input-ciudad").value.trim();
+  const latRaw = document.getElementById("input-lat").value.trim();
+  const lonRaw = document.getElementById("input-lon").value.trim();
+  const tzRaw = document.getElementById("input-tz").value.trim();
+  const sistemaCasas = document.querySelector('input[name="sistema_casas"]:checked')?.value || "whole_sign";
+
+  return {
+    nombre: document.getElementById("input-nombre").value.trim(),
+    fecha,
+    hora,
+    hora_desconocida: horaDesconocida,
+    ciudad,
+    lat: latRaw !== "" ? Number(latRaw) : null,
+    lon: lonRaw !== "" ? Number(lonRaw) : null,
+    timezone: tzRaw || null,
+    sistema_casas: sistemaCasas,
+    incluir_escuelas: true,
+    incluir_transitos: true,
+  };
+}
+
+async function calculateFromForm() {
+  showFormError("natal-form-error", "");
+  syncCityCoordinates();
+  const payload = readBirthFormPayload();
+  if (!payload.fecha) {
+    showFormError("natal-form-error", "Por favor, indica una fecha de nacimiento.");
+    document.getElementById("input-fecha").focus();
+    return;
+  }
+  if (!payload.ciudad && (payload.lat === null || payload.lon === null || !payload.timezone)) {
+    showFormError(
+      "natal-form-error",
+      "Elige una ciudad del listado sugerido o indica latitud, longitud y zona horaria en «Ajustes manuales»."
+    );
+    document.getElementById("input-ciudad").focus();
+    return;
+  }
+
+  const btn = document.getElementById("btn-calculate");
+  btn.disabled = true;
+  btn.textContent = "Calculando efemérides…";
+
+  try {
+    const data = await api("/api/carta", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    state.currentData = data;
+    renderFullChartExperience(data);
+    renderSchoolsComparison(data);
+    announce(`Carta natal calculada: ${data.carta_natal.big_three.sun.title}, ${data.carta_natal.big_three.moon.title}.`);
+  } catch (err) {
+    showFormError("natal-form-error", err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Calcular carta natal";
+  }
+}
+
+async function saveCurrentProfile() {
+  showFormError("natal-form-error", "");
+  syncCityCoordinates();
+  const payload = readBirthFormPayload();
+  if (!payload.fecha) {
+    showFormError("natal-form-error", "Introduce al menos tu fecha de nacimiento antes de guardar.");
+    return;
+  }
+  const matched = matchCityByInput(payload.ciudad);
+  const lat = payload.lat ?? matched?.lat ?? null;
+  const lon = payload.lon ?? matched?.lon ?? null;
+  const tz = payload.timezone || matched?.tz || null;
+  if (lat === null || lon === null || !tz) {
+    showFormError(
+      "natal-form-error",
+      "Antes de guardar el perfil, elige una ciudad del catálogo o completa latitud, longitud y zona horaria en «Ajustes manuales»."
+    );
+    return;
+  }
+
+  const nombre = payload.nombre || `Carta ${payload.fecha}`;
+  const profile = {
+    id: generateLocalId("prof"),
+    nombre,
+    fecha: payload.fecha,
+    hora: payload.hora,
+    hora_desconocida: payload.hora_desconocida,
+    ciudad: matched ? `${matched.name}, ${matched.country}` : payload.ciudad,
+    lat,
+    lon,
+    timezone: tz,
+    sistema_casas: payload.sistema_casas,
+    creado_en: new Date().toISOString(),
+  };
+
+  state.profiles.unshift(profile);
+  writeStorageArray(STORAGE_KEYS.profiles, state.profiles);
+  announce(`Perfil "${nombre}" guardado en privado en este navegador.`);
+  renderProfiles();
+  syncSynastryProfileSelects();
+}
+
+function collectChartSourceIds(data) {
+  const ids = new Set(["SWISS"]);
+  const pushList = (arr) => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach((s) => {
+      if (s && s.id) ids.add(s.id);
+    });
+  };
+  const natal = data.carta_natal;
+  pushList(natal.big_three?.sun?.sources);
+  pushList(natal.big_three?.moon?.sources);
+  pushList(natal.big_three?.ascendant?.sources);
+  pushList(natal.angles?.midheaven?.sources);
+  pushList(natal.moon_phase?.sources);
+  pushList(natal.sect?.sources);
+  pushList(natal.balance?.sources);
+  (natal.planets || []).forEach((p) => {
+    pushList(p.sources);
+    pushList(p.dignity?.sources);
+  });
+  (natal.houses || []).forEach((h) => pushList(h.sources));
+  (natal.aspects || []).forEach((a) => pushList(a.sources));
+  if (data.escuelas?.vedica) pushList(data.escuelas.vedica.sources);
+  if (data.escuelas?.china_bazi) pushList(data.escuelas.china_bazi.sources);
+  if (data.transitos_hoy) pushList(data.transitos_hoy.sources);
+  return Array.from(ids);
+}
+
+function buildChartMarkdownSummary(data) {
+  const natal = data.carta_natal;
+  const meta = natal.meta;
+  const b3 = natal.big_three;
+  const lines = [];
+  lines.push(`# Carta Natal — AstroLab Open`);
+  lines.push("");
+  lines.push(`## Datos técnicos (Cálculo astronómico verificable)`);
+  lines.push(`- **Fecha y hora local:** ${meta.date} ${meta.time_unknown ? "(hora desconocida)" : meta.time} (${meta.utc_offset})`);
+  lines.push(`- **Instante UTC:** ${meta.utc_datetime} · **Día Juliano:** ${meta.julian_day}`);
+  lines.push(`- **Lugar:** ${meta.city} (${meta.lat}, ${meta.lon}) · **Zona IANA:** ${meta.timezone}`);
+  lines.push(`- **Zodíaco y Casas:** ${meta.zodiac} · ${meta.house_system_label}`);
+  lines.push(`- **Fase lunar natal:** ${natal.moon_phase.name} (${natal.moon_phase.illumination_pct}% iluminada)`);
+  if (natal.sect) lines.push(`- **Secta helenística:** Carta ${natal.sect.type}`);
+  if (meta.house_note) lines.push(`- **Nota metodológica de casas:** ${meta.house_note}`);
+  lines.push("");
+  lines.push(`## Los Tres Grandes`);
+  lines.push(`- **${b3.sun.title}** (${b3.sun.position}${b3.sun.house ? `, Casa ${b3.sun.house}` : ""}): ${b3.sun.reading}`);
+  lines.push(`- **${b3.moon.title}** (${b3.moon.position}${b3.moon.house ? `, Casa ${b3.moon.house}` : ""}): ${b3.moon.reading}`);
+  lines.push(`- **${b3.ascendant.title}** (${b3.ascendant.position}): ${b3.ascendant.reading}`);
+  if (natal.angles?.midheaven) {
+    lines.push(`- **Medio Cielo (MC) en ${natal.angles.midheaven.sign}** (${natal.angles.midheaven.formatted}): ${natal.angles.midheaven.plain_meaning}`);
+  }
+  lines.push("");
+  lines.push(`## Posiciones Planetarias`);
+  lines.push(`| Cuerpo | Posición | Elemento | Casa | Dignidad clásica | Estado |`);
+  lines.push(`|---|---|---|---|---|---|`);
+  for (const p of natal.planets || []) {
+    lines.push(
+      `| ${p.name} | ${p.formatted} | ${p.element} (${p.modality}) | ${p.house ? `Casa ${p.house}` : "—"} | ${p.dignity.status} | ${p.retrograde ? "Retrógrado (℞)" : "Directo"} |`
+    );
+  }
+  lines.push("");
+  lines.push(`## Aspectos Clave`);
+  const topAspects = (natal.aspects || []).slice(0, 10);
+  if (!topAspects.length) {
+    lines.push(`- Sin aspectos mayores dentro de los orbes estándar.`);
+  } else {
+    for (const a of topAspects) {
+      lines.push(`- **${a.planet_a} ${a.aspect} ${a.planet_b}** (orbe ${a.orb}° · ${a.nature}): ${a.summary}`);
+    }
+  }
+  if (data.escuelas?.vedica || data.escuelas?.china_bazi) {
+    lines.push("");
+    lines.push(`## Perspectiva Multi-Escuela`);
+    if (data.escuelas.vedica) {
+      const v = data.escuelas.vedica;
+      lines.push(
+        `- **Jyotish Védico (Ayanamsa ${v.ayanamsa_name} ${v.ayanamsa_deg}°):** Luna Sidérea en ${v.moon_rashi.formatted} (${v.moon_rashi.rashi_sanskrit}), Sol Sidéreo en ${v.sun_rashi.formatted}, Nakshatra lunar **${v.nakshatra.name}** (Pada ${v.nakshatra.pada}).`
+      );
+    }
+    if (data.escuelas.china_bazi) {
+      const b = data.escuelas.china_bazi;
+      const pillarsText = (b.pillars || []).map((p) => `${p.label}: ${p.chinese} (${p.title})`).join(" · ");
+      lines.push(`- **BaZi Chino (Cuatro Pilares):** Maestro del Día **${b.day_master.pinyin}** (${b.day_master.element} ${b.day_master.polarity}). ${pillarsText}`);
+    }
+  }
+
+  lines.push("");
+  lines.push(`## Bibliografía y Fuentes Citadas`);
+  const sourceIds = collectChartSourceIds(data);
+  for (const sid of sourceIds) {
+    const src = state.sourcesMap.get(sid);
+    if (src) {
+      lines.push(`- **[${src.id}]** ${src.author} (${src.year}). *${src.title}*. ${src.tradition} — ${src.epistemology_label}. ${src.url || ""}`);
+    } else {
+      lines.push(`- **[${sid}]**`);
+    }
+  }
+  lines.push("");
+  lines.push(`> Nota epistemológica: Los cálculos astronómicos son verificables; las interpretaciones simbolizan tradiciones culturales e históricas y no sustituyen criterio médico, financiero ni legal.`);
+
+  return lines.join("\n");
+}
+
+async function copyChartSummaryMarkdown() {
+  if (!state.currentData) return;
+  const md = buildChartMarkdownSummary(state.currentData);
+  const btn = document.getElementById("btn-copy-summary");
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(md);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = md;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    const prev = btn.textContent;
+    btn.textContent = "✓ Resumen copiado";
+    announce("Resumen en Markdown con bibliografía completa copiado al portapapeles.");
+    setTimeout(() => {
+      btn.textContent = prev;
+    }, 2400);
+  } catch (err) {
+    announce("No se pudo copiar al portapapeles automáticamente.");
+    showFormError("natal-form-error", `No se pudo copiar automáticamente: ${err.message}`);
+  }
+}
+
+function renderFullChartExperience(data) {
+  const natal = data.carta_natal;
+  const resultsEl = document.getElementById("chart-results");
+  resultsEl.hidden = false;
+
+  const meta = natal.meta;
+  const titleEl = document.getElementById("chart-result-title");
+  if (titleEl) {
+    titleEl.textContent = `Ficha de carta natal · ${meta.date} · ${meta.city}`;
+  }
+
+  // 1. Meta strip + polar house_note (if any)
+  const metaItems = [
+    `<span><strong>Nacimiento:</strong> ${escapeHtml(meta.date)} ${meta.time_unknown ? "(hora desconocida)" : escapeHtml(meta.time)} (${escapeHtml(meta.utc_offset)})</span>`,
+    `<span><strong>UTC:</strong> <span class="mono">${escapeHtml(meta.utc_datetime)}</span></span>`,
+    `<span><strong>Lugar:</strong> ${escapeHtml(meta.city)} (<span class="mono">${meta.lat}, ${meta.lon}</span>)</span>`,
+    `<span><strong>Casas:</strong> ${escapeHtml(meta.house_system_label)}</span>`,
+    `<span><strong>Fase lunar natal:</strong> ${natal.moon_phase.emoji} ${escapeHtml(natal.moon_phase.name)} (${natal.moon_phase.illumination_pct}%)</span>`,
+    natal.sect ? `<span><strong>Secta:</strong> Carta ${escapeHtml(natal.sect.type)}</span>` : "",
+  ].filter(Boolean);
+  document.getElementById("chart-meta-items").innerHTML =
+    metaItems.join("") +
+    `<button type="button" class="cite-chip" data-source-id="SWISS">Swiss Ephemeris · JD ${meta.julian_day}</button>`;
+
+  const houseNoteEl = document.getElementById("chart-house-note");
+  if (meta.house_note) {
+    houseNoteEl.hidden = false;
+    houseNoteEl.textContent = meta.house_note;
+  } else {
+    houseNoteEl.hidden = true;
+    houseNoteEl.textContent = "";
+  }
+
+  // 2. Big Three + Midheaven (MC)
+  const b3 = natal.big_three;
+  const pillars = [
+    { key: "Sol", glyph: "☉", data: b3.sun },
+    { key: "Luna", glyph: "☽", data: b3.moon },
+    { key: "Ascendente", glyph: "↑", data: b3.ascendant },
+  ];
+  document.getElementById("big-three-grid").innerHTML = pillars
+    .map(
+      ({ key, glyph, data: p }) => `
+      <article class="pillar-card">
+        <span class="pillar-kicker">${glyph} ${escapeHtml(key)} · ${escapeHtml(p.subtitle)}</span>
+        <h3>${escapeHtml(p.title)}</h3>
+        <div class="pillar-pos">${escapeHtml(p.position)}${p.house ? ` · Casa ${p.house}` : ""}</div>
+        <p>${escapeHtml(p.reading)}</p>
+        <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(p.reflection)}</p>
+        ${renderSourceChips(p.sources)}
+      </article>
+    `
+    )
+    .join("");
+
+  const mcContainer = document.getElementById("midheaven-container");
+  if (natal.angles && natal.angles.midheaven) {
+    const mc = natal.angles.midheaven;
+    mcContainer.hidden = false;
+    mcContainer.innerHTML = `
+      <article class="midheaven-card">
+        <div class="journal-item-head" style="margin-bottom:0.3rem">
+          <span class="pillar-kicker">MC · ${escapeHtml(mc.label)} · Vocación y lugar público</span>
+          <span class="mono">${mc.glyph} ${escapeHtml(mc.formatted)}</span>
+        </div>
+        <p>${escapeHtml(mc.plain_meaning)}</p>
+        ${renderSourceChips(mc.sources)}
+      </article>
+    `;
+  } else {
+    mcContainer.hidden = true;
+    mcContainer.innerHTML = "";
+  }
+
+  // 3. Interactive SVG Natal Wheel + Default Inspector (Sun)
+  const wheelWrap = document.getElementById("chart-wheel-container");
+  renderNatalWheel(wheelWrap, natal, {
+    onSelectPlanet: (planet) => renderPlanetInspector(planet),
+    onSelectAspect: (aspect) => renderAspectInspector(aspect),
+  });
+  document.getElementById("wheel-caption").textContent = meta.time_unknown
+    ? "Carta sin hora exacta (0° Aries a la izquierda): planetas y aspectos son precisos; Ascendente y casas se omiten por rigor."
+    : `Carta natal (${meta.house_system_label}) con Ascendente en ${natal.angles.ascendant.formatted} a la izquierda (horizonte este) y Medio Cielo en ${natal.angles.midheaven.formatted}.`;
+
+  renderPlanetInspector(natal.planets[0]);
+
+  // 4. Elements, Modalities & Sect
+  const bal = natal.balance;
+  const elementsHtml = Object.entries(bal.elements)
+    .map(
+      ([elName, info]) => `
+      <div class="bar-row">
+        <div class="bar-label"><strong>${escapeHtml(elName)}</strong><span class="mono">${info.count}/10 (${info.pct}%)</span></div>
+        <div class="bar-track"><div class="bar-fill el-${escapeHtml(elName)}" style="width:${info.pct}%"></div></div>
+      </div>
+    `
+    )
+    .join("");
+
+  const modalitiesHtml = Object.entries(bal.modalities)
+    .map(
+      ([modName, info]) => `
+      <div class="bar-row">
+        <div class="bar-label"><strong>${escapeHtml(modName)}</strong><span class="mono">${info.count}/10 (${info.pct}%)</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${info.pct}%"></div></div>
+      </div>
+    `
+    )
+    .join("");
+
+  document.getElementById("balance-grid").innerHTML = `
+    <article class="card">
+      <h3>Cuatro Elementos</h3>
+      ${elementsHtml}
+      <p class="muted-note"><strong>Predomina ${escapeHtml(bal.dominant_element)}:</strong> ${escapeHtml(bal.dominant_element_note)}</p>
+      <p class="muted-note" style="margin-top:0.4rem"><strong>Menor peso en ${escapeHtml(bal.least_element)}:</strong> ${escapeHtml(bal.least_element_note)}</p>
+      ${renderSourceChips(bal.sources)}
+    </article>
+    <article class="card">
+      <h3>Tres Modalidades (Ritmo)</h3>
+      ${modalitiesHtml}
+      <p class="muted-note"><strong>Ritmo dominante (${escapeHtml(bal.dominant_modality)}):</strong> ${escapeHtml(bal.dominant_modality_note)}</p>
+      ${renderSourceChips(bal.sources)}
+    </article>
+    <article class="card">
+      <h3>Clima Lunar y Secta</h3>
+      <p><span class="moon-emoji-big" aria-hidden="true">${natal.moon_phase.emoji}</span></p>
+      <p><strong>${escapeHtml(natal.moon_phase.name)}</strong> (${natal.moon_phase.illumination_pct}% iluminada)</p>
+      <p class="muted-note">${escapeHtml(natal.moon_phase.description)}</p>
+      ${
+        natal.sect
+          ? `<div class="inspector-block"><h4>Secta helenística · Carta ${escapeHtml(natal.sect.type)}</h4><p class="muted-note">${escapeHtml(natal.sect.explanation)}</p>${renderSourceChips(natal.sect.sources)}</div>`
+          : `<div class="inspector-block"><h4>Secta helenística</h4><p class="muted-note">Requiere hora de nacimiento para saber si el Sol estaba sobre o bajo el horizonte.</p></div>`
+      }
+    </article>
+  `;
+
+  // 5. Subpanels
+  renderSubpanelPlanets(natal);
+  renderSubpanelHouses(natal);
+  renderSubpanelAspects(natal);
+  renderSubpanelTransits(data.transitos_hoy);
+
+  resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderPlanetInspector(planet) {
+  const el = document.getElementById("inspector-content");
+  el.innerHTML = `
+    <div class="inspector-head">
+      <div>
+        <span class="pillar-kicker">${escapeHtml(planet.category)}</span>
+        <h3 id="inspector-title">${escapeHtml(planet.name)} en ${escapeHtml(planet.sign)}</h3>
+        <div class="pillar-pos">
+          ${escapeHtml(planet.formatted)}${planet.house ? ` · Casa ${planet.house}` : ""}
+          ${planet.retrograde ? ' <span class="retro-pill">℞ Retrógrado</span>' : ""}
+        </div>
+      </div>
+      <div class="inspector-glyph" aria-hidden="true">${planet.glyph}</div>
+    </div>
+
+    <p><strong>¿Qué pregunta responde?</strong> ${escapeHtml(planet.question)}</p>
+    <p>${escapeHtml(planet.in_sign_reading)}</p>
+
+    ${
+      planet.house_area
+        ? `<div class="inspector-block"><h4>Escenario de vida (Casa ${planet.house})</h4><p>${escapeHtml(planet.house_area)}</p></div>`
+        : ""
+    }
+
+    <div class="inspector-block">
+      <h4>Dignidad clásica (Ptolomeo / Lilly)</h4>
+      <p><span class="dignity-pill">${escapeHtml(planet.dignity.status)}</span> ${escapeHtml(planet.dignity.explanation)}</p>
+      ${renderSourceChips(planet.dignity.sources)}
+    </div>
+
+    <div class="inspector-block">
+      <h4>Base astronómica verificable</h4>
+      <p class="muted-note">${escapeHtml(planet.astronomy)} (Longitud eclíptica: <span class="mono">${planet.longitude}°</span>, velocidad: <span class="mono">${planet.speed}°/día</span>).</p>
+      ${planet.retrograde ? `<p class="muted-note" style="margin-top:0.4rem"><strong>Sobre la retrogradación:</strong> ${escapeHtml(planet.retrograde_note)}</p>` : ""}
+    </div>
+
+    <div class="inspector-block">
+      <h4>Pregunta para tu reflexión personal</h4>
+      <p><em>${escapeHtml(planet.reflection)}</em></p>
+    </div>
+
+    ${renderSourceChips(planet.sources)}
+  `;
+}
+
+function renderAspectInspector(asp) {
+  const el = document.getElementById("inspector-content");
+  el.innerHTML = `
+    <div class="inspector-head">
+      <div>
+        <span class="pillar-kicker">Aspecto ptolemaico · ${escapeHtml(asp.nature)}</span>
+        <h3 id="inspector-title">${escapeHtml(asp.planet_a)} ${asp.glyph} ${escapeHtml(asp.aspect)} ${escapeHtml(asp.planet_b)}</h3>
+        <div class="pillar-pos">Ángulo exacto: ${asp.exact_angle}° · Orbe: ${asp.orb}° (precisión ${asp.exactness_pct}%)</div>
+      </div>
+      <div class="inspector-glyph" aria-hidden="true">${asp.glyph}</div>
+    </div>
+
+    <p><strong>En síntesis:</strong> ${escapeHtml(asp.summary)}</p>
+    <p>${escapeHtml(asp.plain_meaning)}</p>
+
+    <div class="inspector-block">
+      <h4>Cómo trabajar con este aspecto</h4>
+      <p>${escapeHtml(asp.advice)}</p>
+    </div>
+
+    ${renderSourceChips(asp.sources)}
+  `;
+}
+
+function renderSubpanelPlanets(natal) {
+  const wrap = document.getElementById("subpanel-planetas");
+  wrap.innerHTML = `
+    <div class="table-scroll">
+      <table>
+        <caption>Posiciones planetarias exactas (zodíaco tropical). Pulsa cualquier fila para abrir su lectura completa arriba.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Cuerpo</th>
+            <th scope="col">Posición</th>
+            <th scope="col">Elemento</th>
+            <th scope="col">Casa</th>
+            <th scope="col">Dignidad clásica</th>
+            <th scope="col">Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${natal.planets
+            .map(
+              (p, i) => `
+            <tr class="clickable-row" data-planet-idx="${i}" tabindex="0">
+              <td><strong>${p.glyph} ${escapeHtml(p.name)}</strong></td>
+              <td class="mono">${escapeHtml(p.formatted)}</td>
+              <td>${escapeHtml(p.element)} · ${escapeHtml(p.modality)}</td>
+              <td>${p.house ? `Casa ${p.house}` : "—"}</td>
+              <td><span class="dignity-pill">${escapeHtml(p.dignity.status)}</span></td>
+              <td>${p.retrograde ? '<span class="retro-pill">℞ Retrógrado</span>' : "Directo"}</td>
+            </tr>
+          `
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  wrap.querySelectorAll("tr.clickable-row").forEach((row) => {
+    const activate = () => {
+      const planet = natal.planets[Number(row.dataset.planetIdx)];
+      if (planet) {
+        renderPlanetInspector(planet);
+        document.getElementById("inspector-content").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    };
+    row.addEventListener("click", activate);
+    row.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        activate();
+      }
+    });
+  });
+}
+
+function renderSubpanelHouses(natal) {
+  const wrap = document.getElementById("subpanel-casas");
+  if (!natal.houses || !natal.houses.length) {
+    wrap.innerHTML = `<p class="muted-note">Las 12 casas astrológicas dependen de la rotación de la Tierra y requieren tu hora de nacimiento. Si la añades arriba, aparecerán aquí.</p>`;
+    return;
+  }
+  wrap.innerHTML = `
+    <div class="houses-grid">
+      ${natal.houses
+        .map(
+          (h) => `
+        <article class="glossary-item">
+          <div class="journal-item-head">
+            <strong>${escapeHtml(h.name)}</strong>
+            <span class="mono">${h.glyph} ${escapeHtml(h.formatted)}</span>
+          </div>
+          <p class="muted-note"><strong>Área:</strong> ${escapeHtml(h.area)}</p>
+          <p style="margin-top:0.45rem">${escapeHtml(h.plain_meaning)}</p>
+          ${
+            h.planets_in_house.length
+              ? `<p class="muted-note"><strong>Planetas aquí:</strong> ${h.planets_in_house.map(escapeHtml).join(", ")}</p>`
+              : ""
+          }
+          ${renderSourceChips(h.sources)}
+        </article>
+      `
+        )
+        .join("")}
+    </div>
+  `;
+}
+
+function renderSubpanelAspects(natal) {
+  const wrap = document.getElementById("subpanel-aspectos");
+  if (!natal.aspects.length) {
+    wrap.innerHTML = `<p class="muted-note">No se detectaron aspectos mayores dentro de los orbes estándar.</p>`;
+    return;
+  }
+  wrap.innerHTML = `
+    <div class="table-scroll">
+      <table>
+        <caption>Aspectos ptolemaicos mayores ordenados por exactitud (menor orbe = mayor claridad).</caption>
+        <thead>
+          <tr>
+            <th scope="col">Relación</th>
+            <th scope="col">Naturaleza</th>
+            <th scope="col">Orbe</th>
+            <th scope="col">Lectura en palabras simples</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${natal.aspects
+            .map(
+              (a, i) => `
+            <tr class="clickable-row" data-aspect-idx="${i}" tabindex="0">
+              <td><strong>${a.glyph_a} ${escapeHtml(a.planet_a)} ${a.glyph} ${a.glyph_b} ${escapeHtml(a.planet_b)}</strong><br><small class="muted-note">${escapeHtml(a.aspect)}</small></td>
+              <td>${escapeHtml(a.nature)}</td>
+              <td class="mono">${a.orb}°</td>
+              <td>${escapeHtml(a.summary)} <span class="muted-note">${escapeHtml(a.advice)}</span></td>
+            </tr>
+          `
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+  wrap.querySelectorAll("tr.clickable-row").forEach((row) => {
+    const activate = () => {
+      const asp = natal.aspects[Number(row.dataset.aspectIdx)];
+      if (asp) {
+        renderAspectInspector(asp);
+        document.getElementById("inspector-content").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    };
+    row.addEventListener("click", activate);
+    row.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        activate();
+      }
+    });
+  });
+}
+
+function renderSubpanelTransits(transitsData) {
+  const wrap = document.getElementById("subpanel-transitos");
+  if (!transitsData) {
+    wrap.innerHTML = `<p class="muted-note">No hay datos de tránsitos disponibles.</p>`;
+    return;
+  }
+  const items = transitsData.transits || [];
+  wrap.innerHTML = `
+    <p class="muted-note" style="margin-bottom:0.9rem">${escapeHtml(transitsData.methodology_note)}</p>
+    ${
+      !items.length
+        ? `<p class="muted-note">Hoy no hay tránsitos exactos (orbe ≤ 3°) sobre tus planetas natales: jornada tranquila en el cielo personal.</p>`
+        : `
+      <div class="houses-grid">
+        ${items
+          .map(
+            (t, idx) => `
+          <article class="glossary-item">
+            <div class="journal-item-head">
+              <strong>${t.glyph_a} ${escapeHtml(t.planet_a)} ${t.glyph} ${t.glyph_b} ${escapeHtml(t.planet_b)}</strong>
+              <span class="mono">Orbe ${t.orb}°</span>
+            </div>
+            <p class="muted-note"><strong>${escapeHtml(t.rhythm)}</strong> · ${escapeHtml(t.nature)}</p>
+            <p style="margin-top:0.45rem">${escapeHtml(t.summary)}</p>
+            <p class="muted-note">${escapeHtml(t.advice)}</p>
+            <div style="margin-top:0.7rem">
+              <button type="button" class="btn btn-ghost btn-sm" data-log-transit="${idx}">Anotar en mi Diario →</button>
+            </div>
+            ${renderSourceChips(t.sources)}
+          </article>
+        `
+          )
+          .join("")}
+      </div>
+    `
+    }
+  `;
+
+  wrap.querySelectorAll("[data-log-transit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const t = items[Number(btn.dataset.logTransit)];
+      if (!t) return;
+      prefillJournal({
+        escuela: "occidental",
+        evento: `${t.planet_a} en tránsito ${t.aspect.toLowerCase()} mi ${t.planet_b} natal (orbe ${t.orb}°)`,
+        enunciado: `${t.summary} Voy a observar si noto esta dinámica (${t.nature.toLowerCase()}) en los próximos días.`,
+      });
+    });
+  });
+}
+
+function initSubtabs() {
+  const buttons = Array.from(document.querySelectorAll(".subtab-btn"));
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.subtab;
+      buttons.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.subtab === key)));
+      document.querySelectorAll(".subpanel").forEach((p) => {
+        p.hidden = p.id !== `subpanel-${key}`;
+      });
+    });
+  });
+}
+
+// =========================================================================
+// View 2 & Homepage Ribbon: Living Almanac (GET /api/almanaque)
+// =========================================================================
+async function loadLivingAlmanac() {
+  const ribbonBody = document.getElementById("live-ribbon-body");
+  const container = document.getElementById("sky-today-content");
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid";
+    const alm = await api(`/api/almanaque?tz=${encodeURIComponent(tz)}`);
+    state.almanacData = alm;
+    renderLiveRibbon(alm, ribbonBody);
+    renderLivingAlmanacFull(alm, container);
+  } catch (err) {
+    if (ribbonBody) {
+      ribbonBody.innerHTML = `<p class="muted-note">No se pudo actualizar el pulso del cielo (${escapeHtml(err.message)}).</p>`;
+    }
+    if (container) {
+      container.innerHTML = `<div class="alert-banner" role="alert">No se pudo cargar el almanaque: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+}
+
+function renderLiveRibbon(alm, ribbonBody) {
+  if (!ribbonBody) return;
+  const sky = alm.sky_today;
+  const season = alm.solar_season;
+  const nextLun = alm.lunations?.[0];
+  const nextIng = alm.ingresses?.[0];
+  const retroNames = alm.retrogrades.length
+    ? alm.retrogrades.map((r) => `${r.glyph} ${r.name}`).join(", ")
+    : "Ninguno hoy";
+
+  ribbonBody.innerHTML = `
+    <div class="live-ribbon-item">
+      <strong>☉ ${escapeHtml(season.season_title)}</strong>
+      <span class="muted-note">Sol en <span class="mono">${escapeHtml(season.formatted)}</span> · ${escapeHtml(season.element)}</span>
+    </div>
+    <div class="live-ribbon-item">
+      <strong>${sky.moon_phase.emoji} ${escapeHtml(sky.moon_phase.name)} (${sky.moon_phase.illumination_pct}%)</strong>
+      <span class="muted-note">${escapeHtml(sky.local_datetime)} (${escapeHtml(alm.timezone)})</span>
+    </div>
+    <div class="live-ribbon-item">
+      <strong>${nextLun ? `${nextLun.emoji} Próxima ${escapeHtml(nextLun.type)}` : "Lunaciones"}</strong>
+      <span class="muted-note">${nextLun ? `${escapeHtml(nextLun.local_date)} en ${escapeHtml(nextLun.formatted)}` : "Sin lunación en ventana"}</span>
+    </div>
+    <div class="live-ribbon-item">
+      <strong>℞ Retrógrados hoy (${alm.retrogrades.length})</strong>
+      <span class="muted-note">${escapeHtml(retroNames)}${nextIng ? ` · Próx. ingreso: ${escapeHtml(nextIng.planet)} → ${escapeHtml(nextIng.to_sign)}` : ""}</span>
+    </div>
+  `;
+}
+
+function renderLivingAlmanacFull(alm, container) {
+  if (!container) return;
+  const sky = alm.sky_today;
+  const season = alm.solar_season;
+
+  const retroHtml = alm.retrogrades.length
+    ? alm.retrogrades
+        .map(
+          (r) => `
+        <details style="margin-top:0.55rem">
+          <summary><strong>${r.glyph} ${escapeHtml(r.name)} ℞</strong> en ${escapeHtml(r.formatted)}</summary>
+          <p class="muted-note" style="margin-top:0.35rem">${escapeHtml(r.retrograde_note)}</p>
+        </details>
+      `
+        )
+        .join("")
+    : `<p class="muted-note">Ningún planeta principal se encuentra en retrogradación aparente hoy.</p>`;
+
+  const lunationsHtml = (alm.lunations || []).length
+    ? `<div class="almanac-timeline-grid">
+        ${alm.lunations
+          .map(
+            (l) => `
+          <article class="almanac-event-card">
+            <div class="journal-item-head">
+              <strong>${l.emoji} ${escapeHtml(l.type)} en ${l.sign_glyph} ${escapeHtml(l.sign)}</strong>
+              <span class="mono">${escapeHtml(l.formatted)}</span>
+            </div>
+            <p class="mono muted-note" style="font-size:0.8rem">Local: ${escapeHtml(l.local_datetime)} · ${escapeHtml(l.utc_datetime)}</p>
+            <p style="font-size:0.9rem">${escapeHtml(l.note)}</p>
+            <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(l.reflection_prompt)}</p>
+            ${renderSourceChips(l.sources)}
+          </article>
+        `
+          )
+          .join("")}
+      </div>`
+    : `<p class="muted-note">No hay lunaciones exactas en esta ventana.</p>`;
+
+  const ingressesHtml = (alm.ingresses || []).length
+    ? `<div class="almanac-timeline-grid">
+        ${alm.ingresses
+          .map(
+            (ing) => `
+          <article class="almanac-event-card">
+            <div class="journal-item-head">
+              <strong>${ing.glyph} ${escapeHtml(ing.planet)}: ${escapeHtml(ing.from_sign)} → ${ing.to_sign_glyph} ${escapeHtml(ing.to_sign)}</strong>
+              ${ing.es_reingreso_retrogrado ? '<span class="retro-pill">℞ Reingreso retrógrado</span>' : '<span class="dignity-pill">Ingreso directo</span>'}
+            </div>
+            <p class="mono muted-note" style="font-size:0.8rem">Local: ${escapeHtml(ing.local_datetime)} · ${escapeHtml(ing.utc_datetime)}</p>
+            <p style="font-size:0.88rem">${escapeHtml(ing.note)}</p>
+            ${renderSourceChips(ing.sources)}
+          </article>
+        `
+          )
+          .join("")}
+      </div>`
+    : `<p class="muted-note">Sin ingresos planetarios mayores en los próximos ${alm.days_ahead} días.</p>`;
+
+  const stationsHtml = (alm.stations || []).length
+    ? `<div class="almanac-timeline-grid">
+        ${alm.stations
+          .map(
+            (st) => `
+          <article class="almanac-event-card">
+            <div class="journal-item-head">
+              <strong>${st.glyph} ${escapeHtml(st.label)}</strong>
+              <span class="mono">${escapeHtml(st.formatted)}</span>
+            </div>
+            <p class="mono muted-note" style="font-size:0.8rem">Local: ${escapeHtml(st.local_datetime)} · ${escapeHtml(st.utc_datetime)}</p>
+            <p style="font-size:0.88rem">${escapeHtml(st.note)}</p>
+            ${renderSourceChips(st.sources)}
+          </article>
+        `
+          )
+          .join("")}
+      </div>`
+    : `<p class="muted-note">Ningún planeta cambia entre movimiento directo y retrógrado en los próximos ${alm.days_ahead} días.</p>`;
+
+  const skyAspectsHtml = (alm.sky_aspects || []).length
+    ? `<div class="houses-grid">
+        ${alm.sky_aspects
+          .map(
+            (a) => `
+          <article class="glossary-item">
+            <div class="journal-item-head">
+              <strong>${a.glyph_a} ${escapeHtml(a.planet_a)} ${a.glyph} ${a.glyph_b} ${escapeHtml(a.planet_b)}</strong>
+              <span class="mono">Orbe ${a.orb}°</span>
+            </div>
+            <p class="muted-note">${escapeHtml(a.aspect)} · ${escapeHtml(a.nature)}</p>
+            <p style="font-size:0.88rem;margin-top:0.35rem">${escapeHtml(a.plain_meaning)}</p>
+            ${renderSourceChips(a.sources)}
+          </article>
+        `
+          )
+          .join("")}
+      </div>`
+    : `<p class="muted-note">Hoy no hay aspectos mayores cerrados (orbe ≤ 3,5°) entre planetas en el cielo.</p>`;
+
+  const pillarJumpMap = {
+    vedic_jyotish: { view: "escuelas", label: "Comparar con Jyotish →" },
+    chinese_bazi: { view: "escuelas", label: "Comparar con BaZi →" },
+    symbolic_tarot: { view: "tarot", label: "Abrir Tarot Reflexivo →" },
+    critical_thinking: { view: "diario", label: "Ir al Diario & Control →" },
+  };
+
+  container.innerHTML = `
+    <!-- Temporada Solar actual -->
+    <article class="card season-hero-card">
+      <div class="journal-item-head">
+        <span class="pillar-kicker">Temporada Solar Activa · Sol en ${season.glyph} ${escapeHtml(season.formatted)}</span>
+        <span class="dignity-pill">${escapeHtml(season.element)} · ${escapeHtml(season.modality)}</span>
+      </div>
+      <h3>${escapeHtml(season.season_title)}</h3>
+      <p>${escapeHtml(season.editorial_note)}</p>
+      <div class="season-comparison-box">
+        <h4>Tradición Clásica vs. Astrología Psicológica Moderna</h4>
+        <p>${escapeHtml(season.classical_vs_modern)}</p>
+      </div>
+      ${renderSourceChips(season.source_details)}
+    </article>
+
+    <!-- Fase lunar + Retrogradaciones -->
+    <div class="sky-hero-grid">
+      <article class="card">
+        <span class="pillar-kicker">Fase lunar hoy · ${escapeHtml(sky.local_datetime)} (${escapeHtml(alm.timezone)})</span>
+        <div style="display:flex;align-items:center;gap:0.85rem;margin:0.5rem 0">
+          <span class="moon-emoji-big" aria-hidden="true">${sky.moon_phase.emoji}</span>
+          <div>
+            <h3>${escapeHtml(sky.moon_phase.name)}</h3>
+            <p class="mono muted-note">Iluminación: ${sky.moon_phase.illumination_pct}% · Elongación: ${sky.moon_phase.elongation_deg}°</p>
+          </div>
+        </div>
+        <p>${escapeHtml(sky.moon_phase.description)}</p>
+        ${renderSourceChips(sky.moon_phase.sources)}
+      </article>
+
+      <article class="card">
+        <span class="pillar-kicker">Retrogradaciones aparentes activas</span>
+        <h3>Planetas retrógrados hoy (${alm.retrogrades.length})</h3>
+        <p class="muted-note">Recordatorio astronómico: ningún planeta gira hacia atrás; es un efecto orbital de perspectiva que la tradición lee como pausa para revisar.</p>
+        ${retroHtml}
+        ${renderSourceChips(sky.sources)}
+      </article>
+    </div>
+
+    <!-- Próximas Lunaciones exactas (30 días) -->
+    <article class="card">
+      <span class="pillar-kicker">Calendario sinódico exacto · Próximos ${alm.days_ahead} días</span>
+      <h3>Próximas Lunaciones (Luna Nueva y Luna Llena)</h3>
+      <p class="muted-note" style="margin-bottom:0.9rem">Calculadas por bisección sobre efemérides reales hasta precisión &lt; 0,001° en longitud eclíptica.</p>
+      ${lunationsHtml}
+    </article>
+
+    <!-- Próximos Ingresos Planetarios -->
+    <article class="card">
+      <span class="pillar-kicker">Cambios de signo en el cielo · Próximos ${alm.days_ahead} días</span>
+      <h3>Ingresos Planetarios</h3>
+      <p class="muted-note" style="margin-bottom:0.9rem">Sol y planetas de Mercurio a Plutón entrando en un nuevo signo zodiacal (se señalan reingresos retrógrados).</p>
+      ${ingressesHtml}
+    </article>
+
+    <!-- Estaciones retrógradas / directas -->
+    <article class="card">
+      <span class="pillar-kicker">Cambios de dirección aparente · Próximos ${alm.days_ahead} días</span>
+      <h3>Estaciones Retrógradas y Directas</h3>
+      ${stationsHtml}
+    </article>
+
+    <!-- Aspectos del cielo hoy (≤ 3.5°) -->
+    <article class="card">
+      <span class="pillar-kicker">Geometría celeste hoy · Orbe estricto ≤ 3,5°</span>
+      <h3>Aspectos exactos del cielo hoy</h3>
+      ${skyAspectsHtml}
+    </article>
+
+    <!-- Posiciones actuales -->
+    <article class="card">
+      <h3>Posiciones planetarias actuales</h3>
+      <div class="table-scroll">
+        <table>
+          <caption>Cielo geocéntrico tropical calculado para ${escapeHtml(sky.utc_datetime)} (JD ${sky.julian_day}).</caption>
+          <thead>
+            <tr>
+              <th scope="col">Planeta</th>
+              <th scope="col">Signo y grado</th>
+              <th scope="col">Velocidad</th>
+              <th scope="col">Tema cotidiano</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${sky.planets
+              .map(
+                (p) => `
+              <tr>
+                <td><strong>${p.glyph} ${escapeHtml(p.name)}</strong> ${p.retrograde ? '<span class="retro-pill">℞</span>' : ""}</td>
+                <td class="mono">${escapeHtml(p.formatted)}</td>
+                <td class="mono">${p.speed}°/d</td>
+                <td class="muted-note">${escapeHtml(p.plain_meaning)}</td>
+              </tr>
+            `
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <!-- Cuatro pilares permanentes del almanaque -->
+    <section class="section-block" style="margin-top:0">
+      <h3>Cuatro miradas permanentes del almanaque</h3>
+      <p class="section-subtitle" style="margin-bottom:1rem">Puentes cotidianos con el Jyotish védico, el BaZi chino, el Tarot reflexivo y el pensamiento crítico.</p>
+      <div class="pillars-grid">
+        ${(alm.living_pillars || [])
+          .map((pil) => {
+            const cta = pillarJumpMap[pil.id];
+            return `
+              <article class="card" style="display:flex;flex-direction:column;gap:0.45rem">
+                <span class="pillar-kicker">${escapeHtml(pil.tradition)}</span>
+                <h4>${escapeHtml(pil.title)}</h4>
+                <p class="muted-note" style="font-size:0.82rem">${escapeHtml(pil.epistemology_note)}</p>
+                <p style="font-size:0.9rem">${escapeHtml(pil.body)}</p>
+                <p class="pillar-reflection"><strong>Pregunta del día:</strong> ${escapeHtml(pil.daily_question)}</p>
+                ${cta ? `<div style="margin-top:0.4rem"><button type="button" class="btn btn-ghost btn-sm" data-jump-view="${cta.view}">${cta.label}</button></div>` : ""}
+                ${renderSourceChips(pil.source_details)}
+              </article>
+            `;
+          })
+          .join("")}
+      </div>
+    </section>
+  `;
+}
+
+// =========================================================================
+// View 3 & Beginner Guide: Encyclopedic Atlas (GET /api/atlas)
+// =========================================================================
+async function loadAtlasCatalog() {
+  try {
+    const catalog = await api("/api/atlas");
+    state.atlasData = catalog;
+    renderBeginnerGuide(catalog.beginner_guide || []);
+    renderAtlasContent();
+  } catch (err) {
+    console.error("Error cargando Atlas:", err);
+    const guideEl = document.getElementById("beginner-guide-content");
+    if (guideEl) guideEl.innerHTML = `<p class="muted-note">No se pudo cargar la guía introductoria.</p>`;
+    const atlasEl = document.getElementById("atlas-content");
+    if (atlasEl) atlasEl.innerHTML = `<div class="alert-banner" role="alert">No se pudo cargar el Atlas: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function renderBeginnerGuide(steps) {
+  const container = document.getElementById("beginner-guide-content");
+  if (!container || !steps.length) return;
+  container.innerHTML = steps
+    .map(
+      (s) => `
+      <article class="guide-step-card">
+        <span class="pillar-kicker">Guía paso ${s.step} de ${steps.length}</span>
+        <h3>${escapeHtml(s.title)}</h3>
+        <p style="font-size:0.9rem">${escapeHtml(s.summary)}</p>
+        <p class="pillar-reflection"><strong>Consejo práctico:</strong> ${escapeHtml(s.practical_tip)}</p>
+        ${renderSourceChips(s.source_details)}
+      </article>
+    `
+    )
+    .join("");
+}
+
+function renderAtlasContent() {
+  const wrap = document.getElementById("atlas-content");
+  if (!wrap || !state.atlasData) return;
+
+  const q = state.atlasQuery.trim().toLowerCase();
+  const tab = state.atlasTab;
+
+  if (tab === "signs") {
+    const items = (state.atlasData.signs || []).filter((s) => {
+      if (!q) return true;
+      const hay = `${s.name} ${s.element} ${s.modality} ${s.traditional_ruler} ${s.modern_ruler} ${s.summary} ${s.editorial_note} ${s.classical_vs_modern} ${(s.keywords || []).join(" ")}`.toLowerCase();
+      return hay.includes(q);
+    });
+    if (!items.length) {
+      wrap.innerHTML = `<p class="muted-note">No hay signos que coincidan con "${escapeHtml(state.atlasQuery)}".</p>`;
+      return;
+    }
+    wrap.innerHTML = `
+      <div class="atlas-grid">
+        ${items
+          .map(
+            (s) => `
+          <article class="atlas-card">
+            <div class="atlas-card-head">
+              <div>
+                <span class="pillar-kicker">${escapeHtml(s.element)} · ${escapeHtml(s.modality)} · ${escapeHtml(s.polarity)}</span>
+                <h3>${escapeHtml(s.name)}</h3>
+              </div>
+              <div class="atlas-glyph-badge" aria-hidden="true">${s.glyph}</div>
+            </div>
+            <p class="muted-note" style="font-size:0.84rem">
+              <strong>Regente clásico:</strong> ${escapeHtml(s.traditional_ruler)}
+              ${s.modern_ruler !== s.traditional_ruler ? ` · <strong>Corregente moderno:</strong> ${escapeHtml(s.modern_ruler)}` : ""}
+            </p>
+            <p class="muted-note" style="font-size:0.83rem"><strong>Estación (Norte / Sur):</strong> ${escapeHtml(s.hemisphere_note || s.season_note)}</p>
+            <div class="keyword-tags">
+              ${(s.keywords || []).map((k) => `<span class="keyword-tag">${escapeHtml(k)}</span>`).join("")}
+            </div>
+            <p style="font-size:0.9rem">${escapeHtml(s.editorial_note || s.summary)}</p>
+            ${
+              s.classical_vs_modern
+                ? `<div class="classical-modern-box"><h4>Clásico vs. Moderno</h4><p style="font-size:0.86rem">${escapeHtml(s.classical_vs_modern)}</p></div>`
+                : ""
+            }
+            <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(s.reflection)}</p>
+            ${renderSourceChips(s.source_details)}
+          </article>
+        `
+          )
+          .join("")}
+      </div>
+    `;
+    return;
+  }
+
+  if (tab === "planets") {
+    const items = (state.atlasData.planets || []).filter((p) => {
+      if (!q) return true;
+      const hay = `${p.name} ${p.category} ${p.question} ${p.astronomy} ${p.plain_meaning} ${p.retrograde_note}`.toLowerCase();
+      return hay.includes(q);
+    });
+    if (!items.length) {
+      wrap.innerHTML = `<p class="muted-note">No hay planetas que coincidan con "${escapeHtml(state.atlasQuery)}".</p>`;
+      return;
+    }
+    wrap.innerHTML = `
+      <div class="atlas-grid">
+        ${items
+          .map(
+            (p) => `
+          <article class="atlas-card">
+            <div class="atlas-card-head">
+              <div>
+                <span class="pillar-kicker">${escapeHtml(p.category)}</span>
+                <h3>${escapeHtml(p.name)}</h3>
+              </div>
+              <div class="atlas-glyph-badge" aria-hidden="true">${p.glyph}</div>
+            </div>
+            <p><strong>¿Qué pregunta responde?</strong> ${escapeHtml(p.question)}</p>
+            <p style="font-size:0.9rem">${escapeHtml(p.plain_meaning)}</p>
+            <div class="inspector-block">
+              <h4>Base astronómica</h4>
+              <p class="muted-note" style="font-size:0.84rem">${escapeHtml(p.astronomy)}</p>
+            </div>
+            <div class="inspector-block">
+              <h4>Retrogradación</h4>
+              <p class="muted-note" style="font-size:0.84rem">${escapeHtml(p.retrograde_note)}</p>
+            </div>
+            ${renderSourceChips(p.source_details)}
+          </article>
+        `
+          )
+          .join("")}
+      </div>
+    `;
+    return;
+  }
+
+  if (tab === "houses") {
+    const items = (state.atlasData.houses || []).filter((h) => {
+      if (!q) return true;
+      const hay = `casa ${h.number} ${h.name} ${h.area} ${h.plain_meaning} ${h.reflection}`.toLowerCase();
+      return hay.includes(q);
+    });
+    if (!items.length) {
+      wrap.innerHTML = `<p class="muted-note">No hay casas que coincidan con "${escapeHtml(state.atlasQuery)}".</p>`;
+      return;
+    }
+    wrap.innerHTML = `
+      <div class="atlas-grid">
+        ${items
+          .map(
+            (h) => `
+          <article class="atlas-card">
+            <div class="atlas-card-head">
+              <div>
+                <span class="pillar-kicker">Escenario #${h.number} de 12</span>
+                <h3>${escapeHtml(h.name)}</h3>
+              </div>
+              <div class="atlas-glyph-badge mono" aria-hidden="true">${h.number}</div>
+            </div>
+            <p class="muted-note"><strong>Áreas de vida:</strong> ${escapeHtml(h.area)}</p>
+            <p style="font-size:0.9rem">${escapeHtml(h.plain_meaning)}</p>
+            <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(h.reflection)}</p>
+            ${renderSourceChips(h.source_details)}
+          </article>
+        `
+          )
+          .join("")}
+      </div>
+    `;
+    return;
+  }
+
+  // Aspects
+  const items = (state.atlasData.aspects || []).filter((a) => {
+    if (!q) return true;
+    const hay = `${a.name} ${a.angle} ${a.nature} ${a.plain_meaning} ${a.advice}`.toLowerCase();
+    return hay.includes(q);
+  });
+  if (!items.length) {
+    wrap.innerHTML = `<p class="muted-note">No hay aspectos que coincidan con "${escapeHtml(state.atlasQuery)}".</p>`;
+    return;
+  }
+  wrap.innerHTML = `
+    <div class="atlas-grid">
+      ${items
+        .map(
+          (a) => `
+        <article class="atlas-card">
+          <div class="atlas-card-head">
+            <div>
+              <span class="pillar-kicker">Ángulo ${a.angle}° · Orbe estándar ±${a.orb}°</span>
+              <h3>${escapeHtml(a.name)}</h3>
+            </div>
+            <div class="atlas-glyph-badge" aria-hidden="true">${a.glyph}</div>
+          </div>
+          <p class="muted-note"><strong>Dinámica:</strong> ${escapeHtml(a.nature)}</p>
+          <p style="font-size:0.9rem">${escapeHtml(a.plain_meaning)}</p>
+          <p class="pillar-reflection"><strong>Cómo trabajarlo:</strong> ${escapeHtml(a.advice)}</p>
+          ${renderSourceChips(a.source_details)}
+        </article>
+      `
+        )
+        .join("")}
+    </div>
+  `;
+}
+
+function initAtlasControls() {
+  const buttons = Array.from(document.querySelectorAll(".atlas-tab-btn"));
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.atlasTab = btn.dataset.atlasTab;
+      buttons.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.atlasTab === state.atlasTab)));
+      renderAtlasContent();
+    });
+  });
+
+  const searchInput = document.getElementById("atlas-search");
+  let timer = null;
+  searchInput.addEventListener("input", (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      state.atlasQuery = e.target.value;
+      renderAtlasContent();
+    }, 120);
+  });
+}
+
+// =========================================================================
+// View 4: Educational Synastry (POST /api/sinastria)
+// =========================================================================
+function syncSynastryProfileSelects() {
+  const selects = document.querySelectorAll(".syn-profile-select");
+  selects.forEach((sel) => {
+    const prevVal = sel.value;
+    const options = [
+      `<option value="">— Introducir datos manualmente —</option>`,
+      ...state.profiles.map(
+        (p) =>
+          `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nombre)} (${escapeHtml(p.fecha)} · ${escapeHtml(p.ciudad)})</option>`
+      ),
+    ];
+    sel.innerHTML = options.join("");
+    if (prevVal && state.profiles.some((p) => String(p.id) === prevVal)) {
+      sel.value = prevVal;
+    }
+  });
+}
+
+function fillSynastryPerson(side, prof) {
+  document.getElementById(`syn-${side}-nombre`).value = prof.nombre || (side === "a" ? "Persona A" : "Persona B");
+  document.getElementById(`syn-${side}-fecha`).value = prof.fecha || "";
+  const unknown = Boolean(prof.hora_desconocida);
+  const chk = document.getElementById(`syn-${side}-unknown`);
+  const timeEl = document.getElementById(`syn-${side}-hora`);
+  chk.checked = unknown;
+  timeEl.disabled = unknown;
+  timeEl.value = unknown ? "" : prof.hora || "12:00";
+  document.getElementById(`syn-${side}-ciudad`).value = prof.ciudad || "Madrid, España";
+  document.getElementById(`syn-${side}-lat`).value = prof.lat ?? "";
+  document.getElementById(`syn-${side}-lon`).value = prof.lon ?? "";
+  document.getElementById(`syn-${side}-tz`).value = prof.timezone || "";
+}
+
+function readSynastryPerson(side) {
+  syncCityCoordinates(`syn-${side}-ciudad`, `syn-${side}-lat`, `syn-${side}-lon`, `syn-${side}-tz`);
+  const unknown = document.getElementById(`syn-${side}-unknown`).checked;
+  const latRaw = document.getElementById(`syn-${side}-lat`).value.trim();
+  const lonRaw = document.getElementById(`syn-${side}-lon`).value.trim();
+  const tzRaw = document.getElementById(`syn-${side}-tz`).value.trim();
+  return {
+    nombre: document.getElementById(`syn-${side}-nombre`).value.trim() || (side === "a" ? "Persona A" : "Persona B"),
+    fecha: document.getElementById(`syn-${side}-fecha`).value.trim(),
+    hora: unknown ? null : document.getElementById(`syn-${side}-hora`).value.trim() || "12:00",
+    hora_desconocida: unknown,
+    ciudad: document.getElementById(`syn-${side}-ciudad`).value.trim(),
+    lat: latRaw !== "" ? Number(latRaw) : null,
+    lon: lonRaw !== "" ? Number(lonRaw) : null,
+    timezone: tzRaw || null,
+  };
+}
+
+async function calculateSynastryFromForm() {
+  showFormError("synastry-form-error", "");
+  const persona_a = readSynastryPerson("a");
+  const persona_b = readSynastryPerson("b");
+
+  if (!persona_a.fecha || !persona_b.fecha) {
+    showFormError("synastry-form-error", "Indica las fechas de nacimiento de ambas personas para comparar.");
+    return;
+  }
+
+  const btn = document.getElementById("btn-calc-synastry");
+  btn.disabled = true;
+  btn.textContent = "Calculando sinastría…";
+
+  try {
+    const res = await api("/api/sinastria", {
+      method: "POST",
+      body: JSON.stringify({ persona_a, persona_b }),
+    });
+    renderSynastryResults(res);
+    announce(`Sinastría calculada entre ${res.person_a.label} y ${res.person_b.label}.`);
+  } catch (err) {
+    showFormError("synastry-form-error", err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Comparar cartas (Sinastría)";
+  }
+}
+
+function renderSynastryResults(syn) {
+  const wrap = document.getElementById("synastry-results");
+  wrap.hidden = false;
+
+  const es = syn.element_synthesis;
+  const groupKeys = ["fluidez_apoyo", "fusion_intensidad", "dialogo_reto"];
+
+  wrap.innerHTML = `
+    <div class="synastry-pair-strip">
+      ${[syn.person_a, syn.person_b]
+        .map(
+          (p) => `
+        <article class="card">
+          <span class="pillar-kicker">${escapeHtml(p.city)} · ${escapeHtml(p.date)}${p.time_unknown ? " (hora desconocida)" : ` · ${escapeHtml(p.time || "")}`}</span>
+          <h3>${escapeHtml(p.label)}</h3>
+          <p class="muted-note">
+            <strong>Sol:</strong> <span class="mono">${escapeHtml(p.sun)}</span> ·
+            <strong>Luna:</strong> <span class="mono">${escapeHtml(p.moon)}</span> ·
+            <strong>Ascendente:</strong> <span class="mono">${escapeHtml(p.ascendant)}</span>
+          </p>
+          <p class="muted-note" style="margin-top:0.35rem">
+            <strong>Elemento dominante:</strong> ${escapeHtml(p.dominant_element)} · <strong>Ritmo:</strong> ${escapeHtml(p.dominant_modality)}
+          </p>
+        </article>
+      `
+        )
+        .join("")}
+    </div>
+
+    <article class="card season-hero-card">
+      <span class="pillar-kicker">Síntesis elemental · ${escapeHtml(es.elements.join(" + "))}</span>
+      <h3>${escapeHtml(es.title)}</h3>
+      <p>${escapeHtml(es.summary)}</p>
+      <div class="sky-hero-grid" style="margin-top:0.9rem">
+        <div class="glossary-item">
+          <h4>Borde de crecimiento</h4>
+          <p style="font-size:0.88rem">${escapeHtml(es.growth_edge)}</p>
+        </div>
+        <div class="glossary-item">
+          <h4>Cuidado práctico del vínculo</h4>
+          <p style="font-size:0.88rem">${escapeHtml(es.care_tip)}</p>
+        </div>
+      </div>
+      ${renderSourceChips(es.source_details)}
+    </article>
+
+    <div class="synastry-groups-grid">
+      ${groupKeys
+        .map((key) => {
+          const grp = syn.groups[key];
+          const items = grp.items || [];
+          return `
+            <article class="card">
+              <div class="journal-item-head">
+                <h3>${escapeHtml(grp.title)}</h3>
+                <span class="dignity-pill">${items.length}</span>
+              </div>
+              <p class="muted-note" style="font-size:0.85rem">${escapeHtml(grp.subtitle)}</p>
+              ${
+                !items.length
+                  ? `<p class="muted-note" style="margin-top:0.75rem">Sin aspectos cerrados en esta categoría dentro de los orbes estrictos.</p>`
+                  : items
+                      .map(
+                        (a) => `
+                      <div class="synastry-aspect-item">
+                        <div class="journal-item-head">
+                          <strong>${a.glyph_a} ${escapeHtml(a.planet_a)} ${a.glyph} ${a.glyph_b} ${escapeHtml(a.planet_b)}</strong>
+                          <span class="mono">Orbe ${a.orb}°</span>
+                        </div>
+                        ${a.moon_approximate ? `<p style="margin-bottom:0.35rem"><span class="approx-badge">${escapeHtml(a.moon_note)}</span></p>` : ""}
+                        <p style="font-size:0.88rem">${escapeHtml(a.summary)}</p>
+                        <p class="pillar-reflection" style="margin-top:0.5rem"><strong>Para conversar:</strong> ${escapeHtml(a.conversation_prompt)}</p>
+                      </div>
+                    `
+                      )
+                      .join("")
+              }
+            </article>
+          `;
+        })
+        .join("")}
+    </div>
+
+    <article class="card">
+      <span class="pillar-kicker">Transparencia metodológica y pensamiento crítico</span>
+      <p style="font-size:0.9rem">${escapeHtml(syn.epistemological_note)}</p>
+      <p class="muted-note" style="margin-top:0.45rem">${escapeHtml(syn.generational_note)}</p>
+      <p class="muted-note" style="margin-top:0.45rem">${escapeHtml(es.critical_note)}</p>
+      ${renderSourceChips(syn.sources)}
+    </article>
+  `;
+
+  wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function initSynastryControls() {
+  ["a", "b"].forEach((side) => {
+    const chk = document.getElementById(`syn-${side}-unknown`);
+    const timeEl = document.getElementById(`syn-${side}-hora`);
+    chk.addEventListener("change", () => {
+      timeEl.disabled = chk.checked;
+    });
+    const cityEl = document.getElementById(`syn-${side}-ciudad`);
+    cityEl.addEventListener("change", () =>
+      syncCityCoordinates(`syn-${side}-ciudad`, `syn-${side}-lat`, `syn-${side}-lon`, `syn-${side}-tz`)
+    );
+    cityEl.addEventListener("blur", () =>
+      syncCityCoordinates(`syn-${side}-ciudad`, `syn-${side}-lat`, `syn-${side}-lon`, `syn-${side}-tz`)
+    );
+    document.getElementById(`syn-${side}-profile`).addEventListener("change", (e) => {
+      const prof = state.profiles.find((p) => String(p.id) === e.target.value);
+      if (prof) fillSynastryPerson(side, prof);
+    });
+  });
+
+  document.getElementById("synastry-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    calculateSynastryFromForm();
+  });
+
+  document.getElementById("btn-synastry-example").addEventListener("click", () => {
+    fillSynastryPerson("a", {
+      nombre: "Elena (Ejemplo)",
+      fecha: "1990-06-15",
+      hora: "10:30",
+      hora_desconocida: false,
+      ciudad: "Madrid, España",
+      lat: 40.4168,
+      lon: -3.7038,
+      timezone: "Europe/Madrid",
+    });
+    fillSynastryPerson("b", {
+      nombre: "Mateo (Ejemplo)",
+      fecha: "1992-11-08",
+      hora: "18:45",
+      hora_desconocida: false,
+      ciudad: "Buenos Aires, Argentina",
+      lat: -34.6037,
+      lon: -58.3816,
+      timezone: "America/Argentina/Buenos_Aires",
+    });
+    calculateSynastryFromForm();
+  });
+}
+
+// =========================================================================
+// View 5: Multi-School Comparison (Vedic Jyotish + Chinese BaZi)
+// =========================================================================
+function renderSchoolsComparison(data) {
+  const container = document.getElementById("schools-content");
+  if (!data || !data.escuelas) return;
+  const { vedica, china_bazi } = data.escuelas;
+  const natal = data.carta_natal;
+
+  const wuxingBars = Object.entries(china_bazi.wuxing)
+    .map(
+      ([elName, info]) => `
+      <div class="bar-row">
+        <div class="bar-label"><strong>${escapeHtml(elName)}</strong><span class="mono">${info.count} (${info.pct}%)</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${info.pct}%"></div></div>
+        <small class="muted-note">${escapeHtml(info.description)}</small>
+      </div>
+    `
+    )
+    .join("");
+
+  container.innerHTML = `
+    <div class="meta-strip">
+      <div class="meta-items">
+        <span><strong>Mismo nacimiento comparado:</strong> ${escapeHtml(natal.meta.date)} ${natal.meta.time_unknown ? "(hora s/d)" : escapeHtml(natal.meta.time)} · ${escapeHtml(natal.meta.city)}</span>
+        <span><strong>Sol Tropical Occidental:</strong> ${escapeHtml(natal.big_three.sun.position)}</span>
+      </div>
+    </div>
+
+    <div class="schools-grid">
+      <article class="card">
+        <span class="pillar-kicker">Tradición India · Zodíaco Sidéreo</span>
+        <h3>${escapeHtml(vedica.school)}</h3>
+        <p class="muted-note">${escapeHtml(vedica.why_different)}</p>
+
+        <div class="inspector-block">
+          <h4>Posiciones Sidéreas (Ayanamsa ${escapeHtml(vedica.ayanamsa_name)}: ${vedica.ayanamsa_deg}°)</h4>
+          <p><strong>Luna Sidérea (Chandra Rashi — central en Jyotish):</strong> <span class="mono">${escapeHtml(vedica.moon_rashi.formatted)}</span> · ${escapeHtml(vedica.moon_rashi.rashi_sanskrit)}</p>
+          <p><strong>Sol Sidéreo (Surya Rashi):</strong> <span class="mono">${escapeHtml(vedica.sun_rashi.formatted)}</span> · ${escapeHtml(vedica.sun_rashi.rashi_sanskrit)}</p>
+          <p><strong>Ascendente Sidéreo (Lagna):</strong> ${
+            vedica.lagna_ascendant
+              ? `<span class="mono">${escapeHtml(vedica.lagna_ascendant.formatted)}</span> · ${escapeHtml(vedica.lagna_ascendant.rashi_sanskrit)}`
+              : "No calculado (requiere hora exacta)"
+          }</p>
+        </div>
+
+        <div class="inspector-block">
+          <h4>Tu Nakshatra Lunar (Mansión #${vedica.nakshatra.number} · Pada ${vedica.nakshatra.pada})</h4>
+          <p><strong>${escapeHtml(vedica.nakshatra.name)}</strong> · Regente: ${escapeHtml(vedica.nakshatra.ruler)} · Símbolo: ${escapeHtml(vedica.nakshatra.symbol)}</p>
+          <p>${escapeHtml(vedica.nakshatra.theme)}</p>
+        </div>
+
+        ${renderSourceChips(vedica.sources)}
+      </article>
+
+      <article class="card">
+        <span class="pillar-kicker">Tradición China · Calendario Solar Jieqi</span>
+        <h3>${escapeHtml(china_bazi.school)}</h3>
+        <p class="muted-note">${escapeHtml(china_bazi.why_different)}</p>
+
+        <div class="inspector-block">
+          <h4>Tu Maestro del Día (Núcleo personal BaZi)</h4>
+          <p>${escapeHtml(china_bazi.day_master.summary)}</p>
+        </div>
+
+        <div class="bazi-pillars">
+          ${china_bazi.pillars
+            .map(
+              (p) => `
+            <div class="bazi-pillar">
+              <small class="muted-note">${escapeHtml(p.label)}</small>
+              <div class="bazi-hanzi" lang="zh">${escapeHtml(p.chinese)}</div>
+              <div class="mono" style="font-size:0.78rem">${escapeHtml(p.pinyin)}</div>
+              <strong style="font-size:0.86rem;display:block;margin-top:0.2rem">${escapeHtml(p.title)}</strong>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+        ${china_bazi.hour_omitted ? `<p class="muted-note">El Pilar de la Hora se omitió porque no se indicó hora exacta de nacimiento.</p>` : ""}
+
+        <details style="margin-top:0.85rem">
+          <summary><strong>Equilibrio de los Cinco Movimientos (Wu Xing)</strong></summary>
+          <div style="margin-top:0.75rem">${wuxingBars}</div>
+        </details>
+
+        ${renderSourceChips(china_bazi.sources)}
+      </article>
+    </div>
+  `;
+}
+
+// =========================================================================
+// View 6: Reflective Tarot
+// =========================================================================
+async function drawTarotCards() {
+  const count = document.querySelector('input[name="tarot-count"]:checked')?.value || "3";
+  const invertidas = document.getElementById("tarot-reversed").checked;
+  const wrap = document.getElementById("tarot-results");
+  wrap.innerHTML = `<p class="muted-note" style="margin-top:1rem">Barajando los 22 Arcanos Mayores…</p>`;
+
+  try {
+    const res = await api(`/api/tarot/${count}?invertidas=${invertidas}`);
+    wrap.innerHTML = `
+      <p class="muted-note" style="margin-top:1rem">${escapeHtml(res.approach_note)}</p>
+      <div class="tarot-cards-grid">
+        ${res.cards
+          .map(
+            (c, idx) => `
+          <article class="tarot-card">
+            <div class="journal-item-head">
+              <span class="pillar-kicker">${escapeHtml(c.position)}</span>
+              <span class="dignity-pill">${escapeHtml(c.orientation)}</span>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:0.65rem;margin:0.25rem 0 0.5rem">
+              <span class="tarot-roman">${escapeHtml(c.roman)}</span>
+              <h3>${escapeHtml(c.name)}</h3>
+            </div>
+            <p class="muted-note"><strong>Arquetipo:</strong> ${escapeHtml(c.archetype)} · <em>Vínculo clásico: ${escapeHtml(c.astro_link)}</em></p>
+            <p style="margin-top:0.55rem">${escapeHtml(c.reading)}</p>
+            <p class="muted-note" style="font-size:0.84rem"><strong>Iconografía:</strong> ${escapeHtml(c.imagery)}</p>
+            <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(c.question)}</p>
+            <div style="margin-top:0.75rem">
+              <button type="button" class="btn btn-ghost btn-sm" data-log-tarot="${idx}">Guardar en mi Diario →</button>
+            </div>
+          </article>
+        `
+          )
+          .join("")}
+      </div>
+      ${renderSourceChips(res.sources)}
+    `;
+
+    wrap.querySelectorAll("[data-log-tarot]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const c = res.cards[Number(btn.dataset.logTarot)];
+        if (!c) return;
+        prefillJournal({
+          escuela: "tarot",
+          evento: `Tarot · ${c.roman} ${c.name} (${c.orientation}) — ${c.position}`,
+          enunciado: `Reflexión inspirada por ${c.name}: ${c.question}`,
+        });
+      });
+    });
+    announce(`Tirada de tarot lista: ${res.cards.map((c) => c.name).join(", ")}.`);
+  } catch (err) {
+    wrap.innerHTML = `<div class="alert-banner" role="alert">${escapeHtml(err.message)}</div>`;
+  }
+}
+
+// =========================================================================
+// View 7: Private Browser Journal & Random-Control Auditor
+// =========================================================================
+function prefillJournal({ escuela, evento, enunciado }) {
+  switchView("diario");
+  document.getElementById("j-escuela").value = escuela || "occidental";
+  document.getElementById("j-evento").value = evento || "";
+  document.getElementById("j-enunciado").value = enunciado || "";
+  document.getElementById("j-enunciado").focus();
+}
+
+function loadJournalFromStorage() {
+  state.journal = readStorageArray(STORAGE_KEYS.journal);
+}
+
+function computeLocalAuditStats(records) {
+  const buckets = {
+    astrolab: { total: 0, verificadas: 0, aciertos: 0, scoreSum: 0, scoreCount: 0 },
+    control_azar: { total: 0, verificadas: 0, aciertos: 0, scoreSum: 0, scoreCount: 0 },
+  };
+  for (const r of records) {
+    const key = r.escuela === "control_azar" ? "control_azar" : "astrolab";
+    const b = buckets[key];
+    b.total += 1;
+    if (r.resultado_verificado !== null && r.resultado_verificado !== undefined) {
+      b.verificadas += 1;
+      if (Number(r.resultado_verificado) === 1) b.aciertos += 1;
+    }
+    if (typeof r.puntaje_usuario === "number" && r.puntaje_usuario >= 1 && r.puntaje_usuario <= 5) {
+      b.scoreSum += r.puntaje_usuario;
+      b.scoreCount += 1;
+    }
+  }
+  const formatBucket = (b) => ({
+    total: b.total,
+    verificadas: b.verificadas,
+    aciertos: b.aciertos,
+    tasa_acierto_pct: b.verificadas > 0 ? Math.round((b.aciertos / b.verificadas) * 1000) / 10 : null,
+    puntaje_promedio: b.scoreCount > 0 ? Math.round((b.scoreSum / b.scoreCount) * 100) / 100 : null,
+  });
+  return {
+    astrolab: formatBucket(buckets.astrolab),
+    control_azar: formatBucket(buckets.control_azar),
+  };
+}
+
+function renderJournalView() {
+  const stats = computeLocalAuditStats(state.journal);
+  renderAuditStats(stats);
+  renderJournalList(state.journal);
+}
+
+function renderAuditStats(stats) {
+  const a = stats.astrolab;
+  const c = stats.control_azar;
+  document.getElementById("audit-stats-grid").innerHTML = `
+    <article class="stat-card">
+      <span class="pillar-kicker">Tus registros astrológicos / tarot</span>
+      <div class="stat-value">${a.tasa_acierto_pct !== null ? `${a.tasa_acierto_pct}%` : "Sin verificar"}</div>
+      <p class="muted-note">${a.aciertos} ocurridos de ${a.verificadas} verificados (${a.total} totales)${a.puntaje_promedio ? ` · Promedio ${a.puntaje_promedio}/5` : ""}</p>
+    </article>
+    <article class="stat-card">
+      <span class="pillar-kicker">Grupo de control aleatorio</span>
+      <div class="stat-value">${c.tasa_acierto_pct !== null ? `${c.tasa_acierto_pct}%` : "Sin verificar"}</div>
+      <p class="muted-note">${c.aciertos} ocurridos de ${c.verificadas} verificados (${c.total} totales)${c.puntaje_promedio ? ` · Promedio ${c.puntaje_promedio}/5` : ""}</p>
+    </article>
+    <article class="stat-card">
+      <span class="pillar-kicker">Por qué incluimos un control</span>
+      <p class="muted-note" style="margin-top:0.35rem">Si tus notas astrológicas y las frases aleatorias puntúan igual, el efecto Barnum/Forer podría estar influyendo. La honestidad hace la herramienta realmente útil.</p>
+      <div class="sources-row"><button type="button" class="cite-chip" data-source-id="EPIST-FORER">Forer (1949) &amp; Carlson (1985)</button></div>
+    </article>
+  `;
+}
+
+function renderJournalList(rows) {
+  const listEl = document.getElementById("journal-list");
+  if (!rows.length) {
+    listEl.innerHTML = `<p class="muted-note">Tu diario está vacío en este navegador. Puedes añadir una nota aquí o pulsar <strong>Anotar en mi Diario</strong> desde tus Tránsitos o Tarot.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = rows
+    .map((r) => {
+      const isControl = r.escuela === "control_azar";
+      const statusBadge =
+        r.resultado_verificado === null || r.resultado_verificado === undefined
+          ? `<span class="dignity-pill">Pendiente de revisar</span>`
+          : Number(r.resultado_verificado) === 1
+          ? `<span class="epist-badge epist-tradicion_psicologica">✓ Sí ocurrió${r.puntaje_usuario ? ` (${r.puntaje_usuario}/5)` : ""}</span>`
+          : `<span class="epist-badge epist-tradicion_vedica">✕ No ocurrió${r.puntaje_usuario ? ` (${r.puntaje_usuario}/5)` : ""}</span>`;
+      const currentScore = r.puntaje_usuario || 4;
+      const safeId = escapeHtml(r.id);
+
+      return `
+        <article class="journal-item ${isControl ? "is-control" : ""}" data-journal-item="${safeId}">
+          <div class="journal-item-head">
+            <span><strong>${isControl ? "Control aleatorio" : escapeHtml(r.escuela)}</strong> · ${escapeHtml(r.categoria)} · Ventana ${escapeHtml(r.ventana_inicio)} → ${escapeHtml(r.ventana_fin)}</span>
+            ${statusBadge}
+          </div>
+          ${r.evento_astronomico ? `<p class="muted-note" style="font-size:0.82rem;margin-bottom:0.3rem">${escapeHtml(r.evento_astronomico)}</p>` : ""}
+          <p>${escapeHtml(r.enunciado_es)}</p>
+          ${r.notas_verificacion ? `<p class="muted-note" style="font-size:0.84rem"><strong>Tu observación:</strong> ${escapeHtml(r.notas_verificacion)}</p>` : ""}
+
+          <div class="journal-verify-controls">
+            <label class="visually-hidden" for="score-${safeId}">Puntaje de precisión (1 a 5)</label>
+            <select id="score-${safeId}" class="j-score-select" aria-label="Puntaje de precisión de 1 a 5">
+              <option value="5" ${currentScore === 5 ? "selected" : ""}>5/5 Muy preciso</option>
+              <option value="4" ${currentScore === 4 ? "selected" : ""}>4/5 Bastante claro</option>
+              <option value="3" ${currentScore === 3 ? "selected" : ""}>3/5 Parcial / ambiguo</option>
+              <option value="2" ${currentScore === 2 ? "selected" : ""}>2/5 Poco preciso</option>
+              <option value="1" ${currentScore === 1 ? "selected" : ""}>1/5 Nada preciso</option>
+            </select>
+            <label class="visually-hidden" for="note-${safeId}">Nota de verificación</label>
+            <input
+              type="text"
+              id="note-${safeId}"
+              class="j-note-input"
+              maxlength="400"
+              value="${escapeHtml(r.notas_verificacion || "")}"
+              placeholder="Añade qué ocurrió en la realidad (opcional)…"
+            >
+          </div>
+
+          <div class="journal-verify-row">
+            <button type="button" class="btn btn-secondary btn-sm" data-verify-id="${safeId}" data-verify-val="1">✓ Sí ocurrió</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-verify-id="${safeId}" data-verify-val="0">✕ No ocurrió</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-del-journal="${safeId}" aria-label="Eliminar registro">Eliminar</button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  listEl.querySelectorAll("[data-verify-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.verifyId;
+      const val = Number(btn.dataset.verifyVal);
+      const itemEl = btn.closest("[data-journal-item]");
+      const score = Number(itemEl?.querySelector(".j-score-select")?.value || (val === 1 ? 4 : 2));
+      const note = itemEl?.querySelector(".j-note-input")?.value.trim() || null;
+
+      const idx = state.journal.findIndex((r) => String(r.id) === String(id));
+      if (idx === -1) return;
+      state.journal[idx] = {
+        ...state.journal[idx],
+        resultado_verificado: val,
+        puntaje_usuario: Math.max(1, Math.min(5, score)),
+        notas_verificacion: note,
+      };
+      writeStorageArray(STORAGE_KEYS.journal, state.journal);
+      announce("Registro verificado y estadísticas actualizadas.");
+      renderJournalView();
+    });
+  });
+
+  listEl.querySelectorAll("[data-del-journal]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.delJournal;
+      state.journal = state.journal.filter((r) => String(r.id) !== String(id));
+      writeStorageArray(STORAGE_KEYS.journal, state.journal);
+      announce("Registro eliminado del diario.");
+      renderJournalView();
+    });
+  });
+}
+
+// =========================================================================
+// View 8: Glossary & Sources Library
+// =========================================================================
+async function loadGlossary(query = "") {
+  try {
+    const { terminos } = await api(`/api/glosario?q=${encodeURIComponent(query)}`);
+    state.glossaryLoaded = true;
+    const grid = document.getElementById("glossary-grid");
+    if (!terminos.length) {
+      grid.innerHTML = `<p class="muted-note">No encontramos términos que coincidan con "${escapeHtml(query)}".</p>`;
+      return;
+    }
+    grid.innerHTML = terminos
+      .map(
+        (t) => `
+        <article class="glossary-item">
+          <span class="pillar-kicker">${escapeHtml(t.category)}</span>
+          <h4>${escapeHtml(t.term)}</h4>
+          <p style="font-size:0.9rem;margin-top:0.35rem">${escapeHtml(t.definition)}</p>
+          ${renderSourceChips(t.source_details)}
+        </article>
+      `
+      )
+      .join("");
+  } catch (err) {
+    console.error("Error cargando glosario:", err);
+    const grid = document.getElementById("glossary-grid");
+    if (grid) {
+      grid.innerHTML = `<div class="alert-banner" role="alert">No se pudo cargar el glosario: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+}
+
+function renderSourcesLibrary(fuentes) {
+  const grid = document.getElementById("sources-grid");
+  grid.innerHTML = fuentes
+    .map(
+      (s) => `
+      <article class="source-card">
+        <div><span class="epist-badge epist-${escapeHtml(s.epistemology)}">${escapeHtml(s.epistemology_label)}</span></div>
+        <h4>${escapeHtml(s.title)}</h4>
+        <p class="muted-note" style="font-size:0.84rem"><strong>${escapeHtml(s.author)}</strong> · ${escapeHtml(s.year)} · ${escapeHtml(s.tradition)}</p>
+        <p style="font-size:0.9rem">${escapeHtml(s.summary)}</p>
+        ${
+          s.url
+            ? `<p style="margin-top:auto"><a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="cite-link">Abrir referencia externa ↗</a></p>`
+            : ""
+        }
+      </article>
+    `
+    )
+    .join("");
+}
+
+// =========================================================================
+// Bootstrapping
+// =========================================================================
+function initForms() {
+  const natalForm = document.getElementById("natal-form");
+  const timeInput = document.getElementById("input-hora");
+  const unknownChk = document.getElementById("input-hora-desconocida");
+
+  unknownChk.addEventListener("change", () => {
+    timeInput.disabled = unknownChk.checked;
+  });
+
+  document.getElementById("input-ciudad").addEventListener("change", () => syncCityCoordinates());
+  document.getElementById("input-ciudad").addEventListener("blur", () => syncCityCoordinates());
+
+  natalForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    calculateFromForm();
+  });
+
+  document.getElementById("btn-save-profile").addEventListener("click", saveCurrentProfile);
+  document.getElementById("btn-print-chart").addEventListener("click", () => window.print());
+  document.getElementById("btn-copy-summary").addEventListener("click", copyChartSummaryMarkdown);
+
+  document.getElementById("btn-example-chart").addEventListener("click", () => {
+    fillBirthForm({
+      nombre: "Ejemplo (1990 · Madrid)",
+      fecha: "1990-06-15",
+      hora: "10:30",
+      hora_desconocida: false,
+      ciudad: "Madrid, España",
+      lat: 40.4168,
+      lon: -3.7038,
+      timezone: "Europe/Madrid",
+      sistema_casas: "whole_sign",
+    });
+    calculateFromForm();
+  });
+
+  // Coherent "Usar este instante": matches browser TZ to a catalog city, or uses Madrid + Europe/Madrid consistently
+  document.getElementById("btn-now-chart").addEventListener("click", () => {
+    const now = new Date();
+    const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const matchedCity = state.cities.find((c) => c.tz === browserTz);
+    const chosen = matchedCity
+      ? {
+          ciudad: `${matchedCity.name}, ${matchedCity.country}`,
+          lat: matchedCity.lat,
+          lon: matchedCity.lon,
+          timezone: matchedCity.tz,
+        }
+      : {
+          ciudad: "Madrid, España",
+          lat: 40.4168,
+          lon: -3.7038,
+          timezone: "Europe/Madrid",
+        };
+    const { fecha, hora } = formatDateInTimeZone(now, chosen.timezone);
+    fillBirthForm({
+      nombre: `Cielo actual (${chosen.ciudad.split(",")[0]})`,
+      fecha,
+      hora,
+      hora_desconocida: false,
+      ciudad: chosen.ciudad,
+      lat: chosen.lat,
+      lon: chosen.lon,
+      timezone: chosen.timezone,
+      sistema_casas: "whole_sign",
+    });
+    calculateFromForm();
+  });
+
+  // Tarot button
+  document.getElementById("btn-draw-tarot").addEventListener("click", drawTarotCards);
+
+  // Journal form defaults (today -> +7 days)
+  const today = new Date();
+  const nextWeek = new Date(Date.now() + 7 * 86400 * 1000);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  document.getElementById("j-inicio").value = iso(today);
+  document.getElementById("j-fin").value = iso(nextWeek);
+
+  document.getElementById("journal-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    showFormError("journal-form-error", "");
+    const enunciado = document.getElementById("j-enunciado").value.trim();
+    if (enunciado.length < 4) {
+      showFormError("journal-form-error", "Escribe una nota concreta de al menos 4 caracteres.");
+      document.getElementById("j-enunciado").focus();
+      return;
+    }
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const escuela = document.getElementById("j-escuela").value;
+    const categoria = document.getElementById("j-categoria").value;
+    const ventanaInicio = document.getElementById("j-inicio").value || todayIso;
+    const ventanaFin = document.getElementById("j-fin").value || iso(new Date(Date.now() + 7 * 86400 * 1000));
+    const crearControl = document.getElementById("j-control").checked && escuela !== "control_azar";
+
+    const mainRecord = {
+      id: generateLocalId("jrn"),
+      fecha_emision: todayIso,
+      escuela,
+      evento_astronomico: document.getElementById("j-evento").value.trim() || null,
+      categoria,
+      enunciado_es: enunciado,
+      ventana_inicio: ventanaInicio,
+      ventana_fin: ventanaFin,
+      resultado_verificado: null,
+      puntaje_usuario: null,
+      notas_verificacion: null,
+    };
+
+    if (crearControl) {
+      const controlStmt =
+        RANDOM_CONTROL_STATEMENTS[Math.floor(Math.random() * RANDOM_CONTROL_STATEMENTS.length)];
+      state.journal.unshift({
+        id: generateLocalId("ctl"),
+        fecha_emision: todayIso,
+        escuela: "control_azar",
+        evento_astronomico: "Grupo de control aleatorio (sin base astrológica)",
+        categoria,
+        enunciado_es: controlStmt,
+        ventana_inicio: ventanaInicio,
+        ventana_fin: ventanaFin,
+        resultado_verificado: null,
+        puntaje_usuario: null,
+        notas_verificacion: null,
+      });
+    }
+
+    state.journal.unshift(mainRecord);
+    writeStorageArray(STORAGE_KEYS.journal, state.journal);
+    document.getElementById("j-enunciado").value = "";
+    document.getElementById("j-evento").value = "";
+    announce("Registro guardado en privado en tu diario de este navegador.");
+    renderJournalView();
+  });
+
+  // Glossary search (debounced)
+  let searchTimer = null;
+  document.getElementById("glossary-search").addEventListener("input", (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadGlossary(e.target.value), 160);
+  });
+}
+
+async function boot() {
+  initTheme();
+  initNavigation();
+  initSubtabs();
+  initAtlasControls();
+  initSynastryControls();
+  initSourceDialogDelegation();
+  initBackupControls();
+  initForms();
+
+  // Load private localStorage data synchronously
+  loadProfiles();
+  loadJournalFromStorage();
+  renderJournalView();
+
+  // Friendly default values
+  document.getElementById("input-fecha").value = "1990-06-15";
+  document.getElementById("input-hora").value = "10:30";
+  document.getElementById("input-ciudad").value = "Madrid, España";
+  document.getElementById("syn-a-fecha").value = "1990-06-15";
+  document.getElementById("syn-b-fecha").value = "1992-11-08";
+
+  await Promise.all([
+    loadCities(),
+    loadSourcesCatalog(),
+    loadLivingAlmanac(),
+    loadAtlasCatalog(),
+  ]);
+}
+
+boot();

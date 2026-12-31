@@ -1,0 +1,9 @@
+[project]
+name = "astrolab-open"
+version = "1.0.0"
+description = "Atlas astrológico personal para no especialistas con Swiss Ephemeris y fuentes claras."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
