@@ -653,3 +653,302 @@ def draw_tarot(count: int = 3, allow_reversed: bool = True) -> dict:
         "cards": cards_out,
         "sources": resolve_sources(["WAI-1910", "POL-1980", "JOD-2004", "EPIST-FORER"]),
     }
+
+
+# ---------------------------------------------------------------------------
+# Conexión Personal: Arcanos Natales, Año Personal y Tirada vinculada a la Carta
+# ---------------------------------------------------------------------------
+
+SIGN_TO_ARCANA: dict[str, int] = {
+    "Aries": 4,
+    "Tauro": 5,
+    "Géminis": 6,
+    "Cáncer": 7,
+    "Leo": 8,
+    "Virgo": 9,
+    "Libra": 11,
+    "Escorpio": 13,
+    "Sagitario": 14,
+    "Capricornio": 15,
+    "Acuario": 17,
+    "Piscis": 18,
+}
+
+PLANET_TO_ARCANA: dict[str, int] = {
+    "Urano": 0,
+    "Mercurio": 1,
+    "Luna": 2,
+    "Venus": 3,
+    "Júpiter": 10,
+    "Neptuno": 12,
+    "Marte": 16,
+    "Sol": 19,
+    "Plutón": 20,
+    "Saturno": 21,
+}
+
+ARCANA_ELEMENT: dict[int, str] = {
+    0: "Aire",
+    1: "Aire",
+    2: "Agua",
+    3: "Tierra",
+    4: "Fuego",
+    5: "Tierra",
+    6: "Aire",
+    7: "Agua",
+    8: "Fuego",
+    9: "Tierra",
+    10: "Fuego",
+    11: "Aire",
+    12: "Agua",
+    13: "Agua",
+    14: "Fuego",
+    15: "Tierra",
+    16: "Fuego",
+    17: "Aire",
+    18: "Agua",
+    19: "Fuego",
+    20: "Agua",
+    21: "Tierra",
+}
+
+
+def _get_arcana_by_number(number: int) -> dict:
+    idx = int(number) % 22
+    card = MAJOR_ARCANA[idx]
+    return {
+        **_enrich_card_artwork(card),
+        "element": ARCANA_ELEMENT.get(idx, "Aire"),
+        "source_details": resolve_sources(card["sources"]),
+    }
+
+
+def _reduce_date_to_arcana(day: int, month: int, year: int) -> tuple[int, str]:
+    """Theosophical reduction DD + MM + YYYY -> 0..21 (22 maps to 0 El Loco), returning (arcana_num, formula)."""
+    total = day + month + year
+    steps = [f"{day:02d} + {month:02d} + {year} = {total}"]
+    current = total
+    while current > 22:
+        digits = [int(ch) for ch in str(current)]
+        nxt = sum(digits)
+        steps.append(f"{'+'.join(str(d) for d in digits)} = {nxt}")
+        current = nxt
+    arc_num = 0 if current == 22 else current
+    if current == 22:
+        steps.append("22 → 0 (El Loco)")
+    return arc_num, " → ".join(steps)
+
+
+def build_personal_tarot_profile(
+    date_str: str,
+    natal_chart: dict | None = None,
+    name: str = "",
+    reference_year: int | None = None,
+) -> dict:
+    """Compute a user's personal Tarot archetypes from birth date and natal chart (Big Three)."""
+    from datetime import datetime, timezone
+
+    parts = [int(p) for p in date_str.strip().split("-")]
+    year, month, day = parts[0], parts[1], parts[2]
+    cur_year = reference_year or datetime.now(timezone.utc).year
+
+    birth_num, birth_formula = _reduce_date_to_arcana(day, month, year)
+    year_num, year_formula = _reduce_date_to_arcana(day, month, cur_year)
+
+    birth_card = _get_arcana_by_number(birth_num)
+    year_card = _get_arcana_by_number(year_num)
+
+    big_three_cards: list[dict] = []
+    if natal_chart:
+        planets = natal_chart.get("planets", [])
+        sun_p = next((p for p in planets if p.get("name") == "Sol"), None)
+        moon_p = next((p for p in planets if p.get("name") == "Luna"), None)
+        asc = (natal_chart.get("angles") or {}).get("ascendant")
+
+        if sun_p and sun_p.get("sign") in SIGN_TO_ARCANA:
+            big_three_cards.append(
+                {
+                    "role": f"Arcano de tu Sol ({sun_p['sign']})",
+                    "basis": f"Tu Sol natal en {sun_p['formatted']} enlaza en la correspondencia clásica Waite-Smith con este arquetipo.",
+                    "card": _get_arcana_by_number(SIGN_TO_ARCANA[sun_p["sign"]]),
+                }
+            )
+        if moon_p and moon_p.get("sign") in SIGN_TO_ARCANA:
+            big_three_cards.append(
+                {
+                    "role": f"Arcano de tu Luna ({moon_p['sign']})",
+                    "basis": f"Tu Luna natal en {moon_p['formatted']} resuena simbólicamente con este arcano para tu mundo emocional.",
+                    "card": _get_arcana_by_number(SIGN_TO_ARCANA[moon_p["sign"]]),
+                }
+            )
+        if asc and asc.get("sign") in SIGN_TO_ARCANA:
+            big_three_cards.append(
+                {
+                    "role": f"Arcano de tu Ascendente ({asc['sign']})",
+                    "basis": f"Tu Ascendente en {asc['formatted']} refleja cómo entras en escena a través de esta imagen simbólica.",
+                    "card": _get_arcana_by_number(SIGN_TO_ARCANA[asc["sign"]]),
+                }
+            )
+
+    clean_name = name.strip()
+    return {
+        "person_name": clean_name or None,
+        "birth_date": date_str,
+        "current_year": cur_year,
+        "birth_arcana": {
+            "role": "Arcano de Nacimiento",
+            "formula": birth_formula,
+            "explanation": (
+                "Calculado mediante reducción simbólica de tu fecha de nacimiento (método clásico "
+                "popularizado por Mary K. Greer, Rachel Pollack y Jodorowsky & Costa): señala un hilo "
+                "temático recurrente de aprendizaje a lo largo de la vida."
+            ),
+            "card": birth_card,
+        },
+        "year_arcana": {
+            "role": f"Arcano del Año Personal ({cur_year})",
+            "formula": year_formula,
+            "explanation": (
+                f"Combina tu día y mes de nacimiento con el año en curso ({cur_year}) para ofrecer "
+                "una lente reflexiva simbólica sobre el ciclo que transitas este año."
+            ),
+            "card": year_card,
+        },
+        "big_three_arcana": big_three_cards,
+        "transparency_note": (
+            "Las correspondencias entre signos y Arcanos Mayores proceden de la tradición simbólica "
+            "Rider-Waite-Smith (1910), mientras que los Arcanos de Nacimiento y Año Personal son "
+            "herramientas numerológico-simbólicas de reflexión (Pollack, Jodorowsky). No determinan tu destino."
+        ),
+        "sources": resolve_sources(["WAI-1910", "POL-1980", "JOD-2004", "EPIST-FORER"]),
+    }
+
+
+def draw_personal_tarot(
+    count: int = 3,
+    allow_reversed: bool = True,
+    natal_chart: dict | None = None,
+    transits_data: dict | None = None,
+    person_name: str = "",
+    birth_date: str | None = None,
+    intention: str = "",
+) -> dict:
+    """Draw a genuine random spread and cross-reference each card with the user's natal chart and today's transits."""
+    base = draw_tarot(count=count, allow_reversed=allow_reversed)
+    clean_name = person_name.strip()
+    clean_intention = intention.strip()
+
+    personal_profile = None
+    if birth_date:
+        personal_profile = build_personal_tarot_profile(
+            date_str=birth_date,
+            natal_chart=natal_chart,
+            name=clean_name,
+        )
+
+    # Collect user's personal resonance indices
+    birth_num = personal_profile["birth_arcana"]["card"]["number"] if personal_profile else None
+    year_num = personal_profile["year_arcana"]["card"]["number"] if personal_profile else None
+    big_three_map: dict[int, str] = {}
+    if personal_profile:
+        for item in personal_profile["big_three_arcana"]:
+            big_three_map[item["card"]["number"]] = item["role"]
+
+    dominant_el = None
+    least_el = None
+    sun_sign = None
+    moon_sign = None
+    if natal_chart:
+        bal = natal_chart.get("balance") or {}
+        dominant_el = bal.get("dominant_element")
+        least_el = bal.get("least_element")
+        planets = natal_chart.get("planets") or []
+        sun_p = next((p for p in planets if p.get("name") == "Sol"), None)
+        moon_p = next((p for p in planets if p.get("name") == "Luna"), None)
+        sun_sign = sun_p["sign"] if sun_p else None
+        moon_sign = moon_p["sign"] if moon_p else None
+
+    active_transits = (transits_data or {}).get("transits") or []
+
+    enriched_cards = []
+    for card in base["cards"]:
+        num = card["number"]
+        card_el = ARCANA_ELEMENT.get(num, "Aire")
+        connections: list[str] = []
+        badges: list[str] = []
+
+        if birth_num is not None and num == birth_num:
+            badges.append("★ Coincide con tu Arcano de Nacimiento")
+            connections.append(
+                "Esta carta es tu propio Arcano de Nacimiento: hoy te devuelve al tema central de tu recorrido vital."
+            )
+        if year_num is not None and num == year_num:
+            badges.append("★ Coincide con tu Arcano del Año")
+            connections.append(
+                "Coincide con tu Arcano del Año Personal: subraya el aprendizaje principal de esta etapa anual."
+            )
+        if num in big_three_map:
+            badges.append(f"☉ {big_three_map[num]}")
+            connections.append(
+                f"Resuena directamente con {big_three_map[num].lower()} en tu carta natal."
+            )
+
+        # Check active transits matching card's astro_link planet
+        for tr in active_transits[:6]:
+            if tr.get("planet_a") and tr["planet_a"] in card["astro_link"]:
+                badges.append(f"Tránsito activo: {tr['planet_a']}")
+                connections.append(
+                    f"Hoy {tr['planet_a']} forma un tránsito exacto ({tr['aspect'].lower()} a tu {tr['planet_b']} natal, orbe {tr['orb']}°): "
+                    "la carta ofrece un espejo simbólico para ese mismo movimiento celeste."
+                )
+                break
+
+        # Element balance resonance
+        if least_el and card_el == least_el:
+            connections.append(
+                f"Aporta cualidad de {card_el}, justo el elemento con menor peso en tu carta natal: "
+                "te invita a practicar una energía que normalmente no es tu primera reacción automática."
+            )
+        elif dominant_el and card_el == dominant_el:
+            connections.append(
+                f"Refuerza tu elemento dominante ({card_el}): te habla en un lenguaje que ya conoces bien "
+                "y te pide usarlo con conciencia."
+            )
+
+        if not connections and natal_chart:
+            connections.append(
+                f"Vínculo simbólico {card['astro_link']} ({card_el}): observa cómo dialoga con tu Sol en {sun_sign or 'tu carta'} "
+                f"y tu Luna en {moon_sign or 'tu carta'}."
+            )
+
+        enriched_cards.append(
+            {
+                **card,
+                "element": card_el,
+                "personal_badges": badges,
+                "personal_connections": connections,
+            }
+        )
+
+    greeting = (
+        f"Tirada reflexiva conectada a la carta de {clean_name}"
+        if clean_name
+        else "Tirada reflexiva conectada a tu carta natal"
+    )
+    if not natal_chart and not birth_date:
+        greeting = "Tirada reflexiva general (calcula tu carta para personalizar los vínculos)"
+
+    return {
+        **base,
+        "personalized": bool(natal_chart or birth_date),
+        "greeting": greeting,
+        "intention": clean_intention or None,
+        "personal_profile": personal_profile,
+        "cards": enriched_cards,
+        "methodology_note": (
+            "El sorteo de cartas es 100% aleatorio (no alteramos el azar): la personalización cruza "
+            "las cartas que salen con tu Arcano de Nacimiento, tu Año Personal, el balance de elementos "
+            "de tu carta natal y tus tránsitos activos hoy."
+        ),
+    }
+

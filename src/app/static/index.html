@@ -65,6 +65,16 @@
     </div>
   </header>
 
+  <aside id="active-profile-bar" class="active-profile-bar no-print" aria-label="Perfil activo" hidden>
+    <div class="active-profile-inner">
+      <div id="active-profile-summary" class="active-profile-summary"></div>
+      <div class="active-profile-actions">
+        <button type="button" id="btn-change-active-profile" class="btn btn-ghost btn-sm">Cambiar datos</button>
+        <button type="button" id="btn-clear-active-profile" class="btn btn-ghost btn-sm">Limpiar</button>
+      </div>
+    </div>
+  </aside>
+
   <div id="live-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
   <input type="file" id="backup-import-input" accept="application/json,.json" hidden aria-label="Importar archivo JSON de respaldo">
 
@@ -354,6 +364,7 @@
           ingresos planetarios, estaciones y puentes editoriales con las tradiciones védica, china, tarot y pensamiento crítico.
         </p>
       </div>
+      <section id="almanac-personal-bridge" class="almanac-personal-bridge card" aria-labelledby="almanac-bridge-heading" hidden></section>
       <div id="sky-today-content" class="stack-lg">
         <p class="muted-note">Calculando almanaque astronómico…</p>
       </div>
@@ -573,18 +584,40 @@
       </div>
 
       <div id="tarot-panel-draw" class="tarot-panel">
+        <section id="tarot-personal-banner" class="tarot-personal-banner card" aria-labelledby="tarot-personal-heading">
+          <p class="muted-note">Cargando mapa de arcanos personales…</p>
+        </section>
+
         <section class="card tarot-controls-card" aria-label="Configurar tirada de tarot">
-          <div class="tarot-controls">
-            <fieldset class="inline-radios">
-              <legend>Tipo de tirada</legend>
-              <label><input type="radio" name="tarot-count" value="1"> 1 carta (Espejo del día)</label>
-              <label><input type="radio" name="tarot-count" value="3" checked> 3 cartas (Situación · Desafío · Consejo)</label>
-            </fieldset>
-            <label class="checkbox-inline">
-              <input type="checkbox" id="tarot-reversed" checked>
-              Incluir cartas invertidas (matiz interior)
-            </label>
-            <button type="button" id="btn-draw-tarot" class="btn btn-primary">Sacar cartas</button>
+          <div class="tarot-controls-stack">
+            <div class="field tarot-intention-field">
+              <label for="tarot-intention">Pregunta o intención personal <span class="opt-tag">(opcional)</span></label>
+              <input
+                type="text"
+                id="tarot-intention"
+                name="intencion"
+                maxlength="240"
+                placeholder="Ej. ¿Qué enfoque me ayuda esta semana con un proyecto o decisión?"
+              >
+            </div>
+            <div class="tarot-controls">
+              <fieldset class="inline-radios">
+                <legend>Tipo de tirada</legend>
+                <label><input type="radio" name="tarot-count" value="1"> 1 carta (Espejo del día)</label>
+                <label><input type="radio" name="tarot-count" value="3" checked> 3 cartas (Situación · Desafío · Consejo)</label>
+              </fieldset>
+              <div class="tarot-checkbox-group">
+                <label class="checkbox-inline" for="tarot-reversed">
+                  <input type="checkbox" id="tarot-reversed" name="invertidas" checked>
+                  Incluir cartas invertidas (matiz interior)
+                </label>
+                <label class="checkbox-inline" for="tarot-use-profile">
+                  <input type="checkbox" id="tarot-use-profile" name="use_profile" checked>
+                  Conectar tirada con el perfil activo
+                </label>
+              </div>
+              <button type="button" id="btn-draw-tarot" class="btn btn-primary">Sacar cartas</button>
+            </div>
           </div>
         </section>
 
@@ -720,6 +753,7 @@
       <div class="journal-layout">
         <section class="card" aria-labelledby="journal-form-heading">
           <h3 id="journal-form-heading">Nuevo registro en tu diario</h3>
+          <p id="journal-profile-note" class="journal-profile-note" hidden></p>
           <form id="journal-form" novalidate>
             <div id="journal-form-error" class="alert-banner" role="alert" hidden></div>
             <div class="field">

@@ -11,6 +11,7 @@ import { renderNatalWheel } from "/static/js/chart-wheel.js";
 const STORAGE_KEYS = {
   profiles: "astrolab_v1_profiles",
   journal: "astrolab_v1_journal",
+  activeProfile: "astrolab_v1_active_profile",
   theme: "astrolab-theme",
 };
 
@@ -29,7 +30,8 @@ const state = {
   sourcesMap: new Map(),
   sourceFilter: "all",
   sourceQuery: "",
-  currentData: null, // { carta_natal, escuelas, transitos_hoy }
+  activeProfile: null, // { nombre, fecha, hora, hora_desconocida, ciudad, lat, lon, timezone, sistema_casas }
+  currentData: null, // { carta_natal, escuelas, transitos_hoy, tarot_personal }
   lifeCyclesData: null,
   biWheelEnabled: false,
   extendedMode: true,
@@ -196,6 +198,145 @@ function writeStorageArray(key, arr) {
   } catch (err) {
     console.error("Error escribiendo en localStorage:", err);
   }
+}
+
+function readActiveProfile() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.activeProfile);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && parsed.fecha ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeActiveProfile(profile) {
+  try {
+    if (!profile) {
+      localStorage.removeItem(STORAGE_KEYS.activeProfile);
+    } else {
+      localStorage.setItem(STORAGE_KEYS.activeProfile, JSON.stringify(profile));
+    }
+  } catch (err) {
+    console.error("Error guardando perfil activo en localStorage:", err);
+  }
+}
+
+function getActiveProfileLabel() {
+  const prof = state.activeProfile;
+  if (!prof) return "";
+  const cleanName = String(prof.nombre || "").trim();
+  return cleanName || prof.fecha || "";
+}
+
+function getActiveProfileDisplayName() {
+  const prof = state.activeProfile;
+  if (!prof) return "";
+  const cleanName = String(prof.nombre || "").trim();
+  if (cleanName) return cleanName;
+  return prof.fecha ? `tu carta (${prof.fecha})` : "tu carta";
+}
+
+function renderActiveProfileBar() {
+  const bar = document.getElementById("active-profile-bar");
+  const summary = document.getElementById("active-profile-summary");
+  if (!bar || !summary) return;
+
+  if (!state.activeProfile || !state.currentData?.carta_natal) {
+    bar.hidden = true;
+    summary.innerHTML = "";
+    return;
+  }
+
+  const natal = state.currentData.carta_natal;
+  const planets = natal.planets || [];
+  const sun = planets.find((p) => p.name === "Sol");
+  const moon = planets.find((p) => p.name === "Luna");
+  const asc = !natal.meta?.time_unknown ? natal.angles?.ascendant : null;
+  const label = getActiveProfileLabel();
+
+  const pieces = [
+    `<span class="active-profile-label">Perfil activo: ${escapeHtml(label)}</span>`,
+  ];
+  if (sun?.sign) {
+    pieces.push(`<span class="active-profile-sep" aria-hidden="true">·</span><span class="active-profile-placement">☉ ${escapeHtml(sun.sign)}</span>`);
+  }
+  if (moon?.sign) {
+    pieces.push(`<span class="active-profile-sep" aria-hidden="true">·</span><span class="active-profile-placement">☽ ${escapeHtml(moon.sign)}</span>`);
+  }
+  if (asc?.sign) {
+    pieces.push(`<span class="active-profile-sep" aria-hidden="true">·</span><span class="active-profile-placement">↑ ${escapeHtml(asc.sign)}</span>`);
+  }
+
+  summary.innerHTML = pieces.join("");
+  bar.hidden = false;
+}
+
+function syncJournalProfileIndicator() {
+  const noteEl = document.getElementById("journal-profile-note");
+  if (!noteEl) return;
+  const label = getActiveProfileLabel();
+  if (!label) {
+    noteEl.hidden = true;
+    noteEl.textContent = "";
+    return;
+  }
+  noteEl.textContent = `Registrando para: ${label}`;
+  noteEl.hidden = false;
+}
+
+function syncActiveProfileAcrossViews() {
+  renderActiveProfileBar();
+  renderTarotPersonalBanner();
+  renderAlmanacPersonalBridge();
+  if (state.atlasData) {
+    renderAtlasContent();
+  }
+  syncJournalProfileIndicator();
+  if (state.activeProfile) {
+    fillSynastryPerson("a", {
+      ...state.activeProfile,
+      nombre: state.activeProfile.nombre || state.activeProfile.fecha || "Persona A",
+    });
+  }
+}
+
+function clearActiveProfile() {
+  state.activeProfile = null;
+  state.currentData = null;
+  state.lifeCyclesData = null;
+  writeActiveProfile(null);
+
+  const chartResults = document.getElementById("chart-results");
+  if (chartResults) chartResults.hidden = true;
+
+  const schoolsContainer = document.getElementById("schools-content");
+  if (schoolsContainer) {
+    schoolsContainer.innerHTML = `
+      <div class="card empty-state">
+        <h3>Calcula primero una carta natal</h3>
+        <p>Introduce una fecha en <strong>Mi Carta</strong> (o carga el ejemplo) para ver tu comparación completa en Jyotish Sidéreo (con tu Nakshatra lunar) y BaZi (Cuatro Pilares del Destino).</p>
+        <button type="button" class="btn btn-primary" data-jump-view="carta">Ir a Mi Carta</button>
+      </div>
+    `;
+  }
+
+  syncActiveProfileAcrossViews();
+  announce("Perfil activo limpiado. Has vuelto al modo general.");
+}
+
+function initActiveProfileControls() {
+  document.getElementById("btn-change-active-profile")?.addEventListener("click", () => {
+    switchView("carta");
+    const form = document.getElementById("natal-form");
+    if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("input-nombre")?.focus();
+  });
+
+  document.getElementById("btn-clear-active-profile")?.addEventListener("click", () => {
+    clearActiveProfile();
+  });
 }
 
 function generateLocalId(prefix = "loc") {
@@ -658,7 +799,7 @@ function readBirthFormPayload() {
   };
 }
 
-async function calculateFromForm() {
+async function calculateFromForm(options = {}) {
   showFormError("natal-form-error", "");
   syncCityCoordinates();
   const payload = readBirthFormPayload();
@@ -694,9 +835,26 @@ async function calculateFromForm() {
       document.getElementById("input-tz").value = meta.timezone;
     }
 
+    const activeProfile = {
+      nombre: payload.nombre || "",
+      fecha: meta?.date || payload.fecha,
+      hora: meta?.time_unknown ? null : meta?.time || payload.hora || "12:00",
+      hora_desconocida: Boolean(meta?.time_unknown),
+      ciudad: meta?.city || payload.ciudad,
+      lat: meta?.lat ?? payload.lat,
+      lon: meta?.lon ?? payload.lon,
+      timezone: meta?.timezone || payload.timezone,
+      sistema_casas: meta?.house_system || payload.sistema_casas || "whole_sign",
+    };
+    state.activeProfile = activeProfile;
+    writeActiveProfile(activeProfile);
+
     renderFullChartExperience(data);
     renderSchoolsComparison(data);
-    announce(`Carta natal calculada: ${data.carta_natal.big_three.sun.title}, ${data.carta_natal.big_three.moon.title}.`);
+    syncActiveProfileAcrossViews();
+    if (!options.silent) {
+      announce(`Carta natal calculada: ${data.carta_natal.big_three.sun.title}, ${data.carta_natal.big_three.moon.title}.`);
+    }
 
     // Preload Life Cycles (Saturno, Júpiter, Nodos) automatically in parallel
     preloadLifeCycles({
@@ -1543,15 +1701,19 @@ function renderSubpanelTransits(transitsData) {
   });
 }
 
+function activateChartSubtab(key) {
+  const buttons = Array.from(document.querySelectorAll(".subtab-btn"));
+  buttons.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.subtab === key)));
+  document.querySelectorAll(".subpanel").forEach((p) => {
+    p.hidden = p.id !== `subpanel-${key}`;
+  });
+}
+
 function initSubtabs() {
   const buttons = Array.from(document.querySelectorAll(".subtab-btn"));
   buttons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      const key = btn.dataset.subtab;
-      buttons.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.subtab === key)));
-      document.querySelectorAll(".subpanel").forEach((p) => {
-        p.hidden = p.id !== `subpanel-${key}`;
-      });
+      activateChartSubtab(btn.dataset.subtab);
     });
   });
 }
@@ -1559,6 +1721,60 @@ function initSubtabs() {
 // =========================================================================
 // View 2 & Homepage Ribbon: Living Almanac (GET /api/almanaque)
 // =========================================================================
+function renderAlmanacPersonalBridge() {
+  const bridge = document.getElementById("almanac-personal-bridge");
+  if (!bridge) return;
+
+  if (!state.activeProfile || !state.currentData?.carta_natal || !state.almanacData) {
+    bridge.hidden = true;
+    bridge.innerHTML = "";
+    return;
+  }
+
+  const displayName = getActiveProfileDisplayName();
+  const season = state.almanacData.solar_season || {};
+  const bal = state.currentData.carta_natal.balance || {};
+  const domEl = bal.dominant_element || "";
+  const leastEl = bal.least_element || "";
+  const seasonEl = season.element || "";
+  const transits = state.currentData.transitos_hoy?.transits || [];
+  const transitCount = transits.length;
+
+  let elementLine = "";
+  if (seasonEl && domEl && seasonEl === domEl) {
+    elementLine = `La temporada solar actual (<strong>${escapeHtml(season.season_title || season.sign || "")}</strong> · elemento <strong>${escapeHtml(seasonEl)}</strong>) coincide con tu elemento dominante (<strong>${escapeHtml(domEl)}</strong>): un clima celeste afín a tus recursos habituales.`;
+  } else if (seasonEl && leastEl && seasonEl === leastEl) {
+    elementLine = `La temporada solar actual (<strong>${escapeHtml(season.season_title || season.sign || "")}</strong> · elemento <strong>${escapeHtml(seasonEl)}</strong>) complementa el elemento menos presente en tu carta (<strong>${escapeHtml(leastEl)}</strong>): buena ocasión para practicar ese ritmo.`;
+  } else if (seasonEl && domEl) {
+    elementLine = `La temporada solar actual (<strong>${escapeHtml(season.season_title || season.sign || "")}</strong> · elemento <strong>${escapeHtml(seasonEl)}</strong>) dialoga con tu elemento dominante (<strong>${escapeHtml(domEl)}</strong>), invitando a equilibrar ambos enfoques.`;
+  }
+
+  const tightest = transits[0];
+  const transitLine =
+    transitCount > 0
+      ? `Hoy tienes <strong>${transitCount} ${transitCount === 1 ? "tránsito exacto" : "tránsitos exactos"}</strong> sobre tu carta natal${tightest ? ` (el más cerrado: ${escapeHtml(tightest.planet_a)} ${escapeHtml(tightest.aspect.toLowerCase())} tu ${escapeHtml(tightest.planet_b)}, orbe ${tightest.orb}°)` : ""}.`
+      : "Hoy no hay tránsitos mayores exactos dentro de orbe estricto sobre tus planetas natales: una jornada tranquila para consolidar.";
+
+  bridge.innerHTML = `
+    <div class="almanac-bridge-head">
+      <div>
+        <span class="pillar-kicker">Puente personal con el cielo hoy</span>
+        <h3 id="almanac-bridge-heading">Cómo dialoga hoy el cielo con ${escapeHtml(displayName)}</h3>
+      </div>
+      <button type="button" id="btn-almanac-to-transits" class="btn btn-primary btn-sm">Ver mis tránsitos hoy →</button>
+    </div>
+    ${elementLine ? `<p>${elementLine}</p>` : ""}
+    <p class="muted-note">${transitLine}</p>
+  `;
+  bridge.hidden = false;
+
+  document.getElementById("btn-almanac-to-transits")?.addEventListener("click", () => {
+    switchView("carta");
+    activateChartSubtab("transitos");
+    document.getElementById("details-explorer-heading")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
 async function loadLivingAlmanac() {
   const ribbonBody = document.getElementById("live-ribbon-body");
   const container = document.getElementById("sky-today-content");
@@ -1568,6 +1784,7 @@ async function loadLivingAlmanac() {
     state.almanacData = alm;
     renderLiveRibbon(alm, ribbonBody);
     renderLivingAlmanacFull(alm, container);
+    renderAlmanacPersonalBridge();
   } catch (err) {
     if (ribbonBody) {
       ribbonBody.innerHTML = `<p class="muted-note">No se pudo actualizar el pulso del cielo (${escapeHtml(err.message)}).</p>`;
@@ -1878,6 +2095,36 @@ function renderBeginnerGuide(steps) {
     .join("");
 }
 
+function getAtlasSignPlacements(signName) {
+  const natal = state.currentData?.carta_natal;
+  if (!natal) return [];
+  const matches = [];
+  for (const p of natal.planets || []) {
+    if (p.sign === signName) {
+      matches.push(`${p.glyph || ""} ${p.name}`.trim());
+    }
+  }
+  if (!natal.meta?.time_unknown && natal.angles?.ascendant?.sign === signName) {
+    matches.push("↑ ASC");
+  }
+  if (!natal.meta?.time_unknown && natal.angles?.midheaven?.sign === signName) {
+    matches.push("MC");
+  }
+  return matches;
+}
+
+function getAtlasHousePlacementInfo(houseNum) {
+  const natal = state.currentData?.carta_natal;
+  if (!natal || natal.meta?.time_unknown) return null;
+  const planets = (natal.planets || [])
+    .filter((p) => Number(p.house) === Number(houseNum))
+    .map((p) => `${p.glyph || ""} ${p.name}`.trim());
+  const houseObj = (natal.houses || []).find((h) => Number(h.house) === Number(houseNum));
+  const signLabel = houseObj?.sign ? `${houseObj.sign_glyph || ""} ${houseObj.sign}`.trim() : "";
+  if (!planets.length && !signLabel) return null;
+  return { planets, signLabel };
+}
+
 function renderAtlasContent() {
   const wrap = document.getElementById("atlas-content");
   if (!wrap || !state.atlasData) return;
@@ -1898,8 +2145,9 @@ function renderAtlasContent() {
     wrap.innerHTML = `
       <div class="atlas-grid">
         ${items
-          .map(
-            (s) => `
+          .map((s) => {
+            const inChart = getAtlasSignPlacements(s.name);
+            return `
           <article class="atlas-card">
             <div class="atlas-card-head">
               <div>
@@ -1908,6 +2156,11 @@ function renderAtlasContent() {
               </div>
               <div class="atlas-glyph-badge" aria-hidden="true">${s.glyph}</div>
             </div>
+            ${
+              inChart.length
+                ? `<div class="atlas-in-chart-badge">En tu carta: ${escapeHtml(inChart.join(" · "))}</div>`
+                : ""
+            }
             <p class="muted-note" style="font-size:0.84rem">
               <strong>Regente clásico:</strong> ${escapeHtml(s.traditional_ruler)}
               ${s.modern_ruler !== s.traditional_ruler ? ` · <strong>Corregente moderno:</strong> ${escapeHtml(s.modern_ruler)}` : ""}
@@ -1930,8 +2183,8 @@ function renderAtlasContent() {
             <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(s.reflection)}</p>
             ${renderSourceChips(s.source_details)}
           </article>
-        `
-          )
+        `;
+          })
           .join("")}
       </div>
     `;
@@ -2001,8 +2254,16 @@ function renderAtlasContent() {
     wrap.innerHTML = `
       <div class="atlas-grid">
         ${items
-          .map(
-            (h) => `
+          .map((h) => {
+            const houseInfo = getAtlasHousePlacementInfo(h.number);
+            let badgeHtml = "";
+            if (houseInfo?.planets.length) {
+              const prefix = houseInfo.signLabel ? `${houseInfo.signLabel} · ` : "";
+              badgeHtml = `<div class="atlas-in-chart-badge">En tu carta: ${escapeHtml(prefix + houseInfo.planets.join(" · "))}</div>`;
+            } else if (houseInfo?.signLabel) {
+              badgeHtml = `<div class="atlas-in-chart-badge atlas-in-chart-subtle">En tu carta: ${escapeHtml(houseInfo.signLabel)}</div>`;
+            }
+            return `
           <article class="atlas-card">
             <div class="atlas-card-head">
               <div>
@@ -2011,6 +2272,7 @@ function renderAtlasContent() {
               </div>
               <div class="atlas-glyph-badge mono" aria-hidden="true">${h.number}</div>
             </div>
+            ${badgeHtml}
             <p class="muted-note"><strong>Áreas de vida:</strong> ${escapeHtml(h.area)}</p>
             <p style="font-size:0.9rem">${escapeHtml(h.plain_meaning)}</p>
             ${
@@ -2021,8 +2283,8 @@ function renderAtlasContent() {
             <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(h.reflection)}</p>
             ${renderSourceChips(h.source_details)}
           </article>
-        `
-          )
+        `;
+          })
           .join("")}
       </div>
     `;
@@ -2361,9 +2623,12 @@ function renderSchoolsComparison(data) {
     )
     .join("");
 
+  const profileName = String(state.activeProfile?.nombre || data.tarot_personal?.person_name || "").trim();
+
   container.innerHTML = `
     <div class="meta-strip">
       <div class="meta-items">
+        ${profileName ? `<span><strong>Comparación para:</strong> ${escapeHtml(profileName)}</span>` : ""}
         <span><strong>Mismo nacimiento comparado:</strong> ${escapeHtml(natal.meta.date)} ${natal.meta.time_unknown ? "(hora s/d)" : escapeHtml(natal.meta.time)} · ${escapeHtml(natal.meta.city)}</span>
         <span><strong>Sol Tropical Occidental:</strong> ${escapeHtml(natal.big_three.sun.position)}</span>
       </div>
@@ -2453,16 +2718,156 @@ function renderTarotArtwork(card, isReversed = false) {
   `;
 }
 
+function renderTarotPersonalBanner() {
+  const banner = document.getElementById("tarot-personal-banner");
+  if (!banner) return;
+
+  const tp = state.currentData?.tarot_personal;
+  if (!tp) {
+    banner.innerHTML = `
+      <div class="tarot-personal-invite">
+        <div>
+          <span class="pillar-kicker">Tarot conectado a tu carta natal</span>
+          <h3 id="tarot-personal-heading">Tu Mapa de Arcanos Personales</h3>
+          <p class="muted-note" style="margin-bottom:0">
+            Introduce tu nombre y fecha en <strong>Mi Carta</strong> para ver tus Arcanos Natales y cruzar tus tiradas con tus tránsitos de hoy.
+          </p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-jump-view="carta">Ir a Mi Carta</button>
+      </div>
+    `;
+    return;
+  }
+
+  const personalItems = [];
+  if (tp.birth_arcana?.card) {
+    personalItems.push({
+      role: tp.birth_arcana.role,
+      formula: tp.birth_arcana.formula,
+      note: tp.birth_arcana.card.archetype,
+      card: tp.birth_arcana.card,
+    });
+  }
+  if (tp.year_arcana?.card) {
+    personalItems.push({
+      role: tp.year_arcana.role,
+      formula: tp.year_arcana.formula,
+      note: tp.year_arcana.card.archetype,
+      card: tp.year_arcana.card,
+    });
+  }
+  for (const b3 of tp.big_three_arcana || []) {
+    if (b3?.card) {
+      personalItems.push({
+        role: b3.role,
+        formula: null,
+        note: b3.basis || b3.card.archetype,
+        card: b3.card,
+      });
+    }
+  }
+
+  const label = tp.person_name || getActiveProfileLabel();
+
+  banner.innerHTML = `
+    <div class="tarot-personal-head">
+      <div>
+        <span class="pillar-kicker">Tarot conectado a tu carta · ${escapeHtml(tp.birth_date)}</span>
+        <h3 id="tarot-personal-heading">Tu Mapa de Arcanos Personales${label ? ` · ${escapeHtml(label)}` : ""}</h3>
+      </div>
+      <span class="dignity-pill">Año personal ${escapeHtml(tp.current_year)}</span>
+    </div>
+    <div class="tarot-personal-grid">
+      ${personalItems
+        .map(
+          (item, idx) => `
+        <article class="tarot-personal-card">
+          <span class="pillar-kicker">${escapeHtml(item.role)}</span>
+          <div class="tarot-personal-card-top">
+            <img
+              src="${escapeHtml(item.card.image_url)}"
+              alt="${escapeHtml(`${item.card.roman} ${item.card.name}`)}"
+              class="tarot-personal-thumb"
+              loading="lazy"
+              decoding="async"
+              width="56"
+              height="84"
+            >
+            <div class="tarot-personal-meta">
+              <h4><span class="mono">${escapeHtml(item.card.roman)}</span> · ${escapeHtml(item.card.name)}</h4>
+              <p class="muted-note" style="font-size:0.79rem;margin:0">${escapeHtml(item.note)}</p>
+            </div>
+          </div>
+          ${item.formula ? `<div class="tarot-personal-formula mono">${escapeHtml(item.formula)}</div>` : ""}
+          <div style="margin-top:auto">
+            <button type="button" class="btn btn-ghost btn-sm" data-personal-arcana-idx="${idx}">Ver ficha</button>
+          </div>
+        </article>
+      `
+        )
+        .join("")}
+    </div>
+    <p class="muted-note" style="font-size:0.8rem">${escapeHtml(tp.transparency_note)}</p>
+    ${renderSourceChips(tp.sources)}
+  `;
+
+  banner.querySelectorAll("[data-personal-arcana-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const entry = personalItems[Number(btn.dataset.personalArcanaIdx)];
+      if (entry?.card) openTarotDetailDialog(entry.card);
+    });
+  });
+}
+
 async function drawTarotCards() {
   const count = document.querySelector('input[name="tarot-count"]:checked')?.value || "3";
   const invertidas = document.getElementById("tarot-reversed").checked;
+  const useProfile = document.getElementById("tarot-use-profile")?.checked ?? true;
+  const intencion = (document.getElementById("tarot-intention")?.value || "").trim();
   const wrap = document.getElementById("tarot-results");
   wrap.innerHTML = `<p class="muted-note" style="margin-top:1rem">Barajando los 22 Arcanos Mayores…</p>`;
 
   try {
-    const res = await api(`/api/tarot/${count}?invertidas=${invertidas}`);
+    let res;
+    if (state.activeProfile && useProfile) {
+      res = await api("/api/tarot/personal", {
+        method: "POST",
+        body: JSON.stringify({
+          cantidad: Number(count),
+          invertidas,
+          intencion,
+          nombre: state.activeProfile.nombre || "",
+          fecha: state.activeProfile.fecha,
+          hora: state.activeProfile.hora_desconocida ? null : state.activeProfile.hora || "12:00",
+          hora_desconocida: Boolean(state.activeProfile.hora_desconocida),
+          ciudad: state.activeProfile.ciudad || "",
+          lat: state.activeProfile.lat ?? null,
+          lon: state.activeProfile.lon ?? null,
+          timezone: state.activeProfile.timezone || null,
+          sistema_casas: state.activeProfile.sistema_casas || "whole_sign",
+        }),
+      });
+    } else {
+      res = await api(`/api/tarot/${count}?invertidas=${invertidas}`);
+      if (intencion) {
+        res.intention = intencion;
+      }
+    }
+
+    const headerHtml =
+      res.greeting || res.intention || res.methodology_note
+        ? `
+      <div class="tarot-spread-header">
+        ${res.greeting ? `<h3>${escapeHtml(res.greeting)}</h3>` : ""}
+        ${res.intention ? `<p class="tarot-intention-quote"><strong>Tu pregunta / intención:</strong> «${escapeHtml(res.intention)}»</p>` : ""}
+        ${res.methodology_note ? `<p class="muted-note" style="font-size:0.84rem;margin-bottom:0">${escapeHtml(res.methodology_note)}</p>` : ""}
+      </div>
+    `
+        : "";
+
     wrap.innerHTML = `
-      <p class="muted-note" style="margin-top:1rem">${escapeHtml(res.approach_note)}</p>
+      ${headerHtml}
+      <p class="muted-note" style="margin-top:0.85rem">${escapeHtml(res.approach_note)}</p>
       <div class="tarot-cards-grid">
         ${res.cards
           .map(
@@ -2472,6 +2877,13 @@ async function drawTarotCards() {
               <span class="pillar-kicker">${escapeHtml(c.position)}</span>
               <span class="${c.is_reversed ? "retro-pill" : "dignity-pill"}">${escapeHtml(c.orientation)}</span>
             </div>
+            ${
+              c.personal_badges && c.personal_badges.length
+                ? `<div class="tarot-personal-badges">
+                    ${c.personal_badges.map((b) => `<span class="personal-match-badge">${escapeHtml(b)}</span>`).join("")}
+                  </div>`
+                : ""
+            }
             ${renderTarotArtwork(c, Boolean(c.is_reversed))}
             <div style="display:flex;align-items:baseline;gap:0.65rem;margin:0.2rem 0 0.45rem">
               <span class="tarot-roman">${escapeHtml(c.roman)}</span>
@@ -2479,6 +2891,16 @@ async function drawTarotCards() {
             </div>
             <p class="muted-note"><strong>Arquetipo:</strong> ${escapeHtml(c.archetype)} · <em>Vínculo clásico: ${escapeHtml(c.astro_link)}</em></p>
             <p style="margin-top:0.55rem">${escapeHtml(c.reading)}</p>
+            ${
+              c.personal_connections && c.personal_connections.length
+                ? `<div class="tarot-personal-connections">
+                    <h4>Cómo dialoga con tu carta</h4>
+                    <ul>
+                      ${c.personal_connections.map((conn) => `<li>${escapeHtml(conn)}</li>`).join("")}
+                    </ul>
+                  </div>`
+                : ""
+            }
             ${
               c.extended_meaning
                 ? `<div class="extended-box"><h4>Lectura ampliada</h4><p>${escapeHtml(c.extended_meaning)}</p></div>`
@@ -2510,10 +2932,13 @@ async function drawTarotCards() {
       btn.addEventListener("click", () => {
         const c = res.cards[Number(btn.dataset.logTarot)];
         if (!c) return;
+        const profLabel = getActiveProfileLabel();
+        const whoPart = profLabel ? ` (${profLabel})` : "";
+        const intentPart = res.intention ? `Intención: «${res.intention}». ` : "";
         prefillJournal({
           escuela: "tarot",
-          evento: `Tarot · ${c.roman} ${c.name} (${c.orientation}) — ${c.position}`,
-          enunciado: `Reflexión inspirada por ${c.name}: ${c.question}`,
+          evento: `Tarot${whoPart} · ${c.roman} ${c.name} (${c.orientation}) — ${c.position}`,
+          enunciado: `${intentPart}Reflexión inspirada por ${c.name}: ${c.question}`,
         });
       });
     });
@@ -3383,11 +3808,13 @@ function initForms() {
     const ventanaFin = document.getElementById("j-fin").value || iso(new Date(Date.now() + 7 * 86400 * 1000));
     const crearControl = document.getElementById("j-control").checked && escuela !== "control_azar";
 
+    const rawEvent = document.getElementById("j-evento").value.trim();
+    const activeLabel = getActiveProfileLabel();
     const mainRecord = {
       id: generateLocalId("jrn"),
       fecha_emision: todayIso,
       escuela,
-      evento_astronomico: document.getElementById("j-evento").value.trim() || null,
+      evento_astronomico: rawEvent || (activeLabel ? `Perfil: ${activeLabel}` : null),
       categoria,
       enunciado_es: enunciado,
       ventana_inicio: ventanaInicio,
@@ -3437,6 +3864,7 @@ function initForms() {
 async function boot() {
   initTheme();
   initNavigation();
+  initActiveProfileControls();
   initSubtabs();
   initAtlasControls();
   initSynastryControls();
@@ -3452,19 +3880,30 @@ async function boot() {
   loadProfiles();
   loadJournalFromStorage();
   renderJournalView();
+  renderTarotPersonalBanner();
+  syncJournalProfileIndicator();
 
-  // Friendly default values (including visible coordinates)
-  document.getElementById("input-fecha").value = "1990-06-15";
-  document.getElementById("input-hora").value = "10:30";
-  document.getElementById("input-ciudad").value = "Madrid, España";
-  document.getElementById("input-lat").value = "40.4168";
-  document.getElementById("input-lon").value = "-3.7038";
-  document.getElementById("input-tz").value = "Europe/Madrid";
+  // Restore last active profile if present, otherwise seed friendly default values
+  const savedActive = readActiveProfile();
+  if (savedActive) {
+    fillBirthForm(savedActive);
+    fillSynastryPerson("a", {
+      ...savedActive,
+      nombre: savedActive.nombre || savedActive.fecha || "Persona A",
+    });
+  } else {
+    document.getElementById("input-fecha").value = "1990-06-15";
+    document.getElementById("input-hora").value = "10:30";
+    document.getElementById("input-ciudad").value = "Madrid, España";
+    document.getElementById("input-lat").value = "40.4168";
+    document.getElementById("input-lon").value = "-3.7038";
+    document.getElementById("input-tz").value = "Europe/Madrid";
 
-  document.getElementById("syn-a-fecha").value = "1990-06-15";
-  document.getElementById("syn-a-lat").value = "40.4168";
-  document.getElementById("syn-a-lon").value = "-3.7038";
-  document.getElementById("syn-a-tz").value = "Europe/Madrid";
+    document.getElementById("syn-a-fecha").value = "1990-06-15";
+    document.getElementById("syn-a-lat").value = "40.4168";
+    document.getElementById("syn-a-lon").value = "-3.7038";
+    document.getElementById("syn-a-tz").value = "Europe/Madrid";
+  }
 
   document.getElementById("syn-b-fecha").value = "1992-11-08";
   document.getElementById("syn-b-lat").value = "-34.6037";
@@ -3477,6 +3916,10 @@ async function boot() {
     loadLivingAlmanac(),
     loadAtlasCatalog(),
   ]);
+
+  if (savedActive) {
+    await calculateFromForm({ silent: true });
+  }
 }
 
 boot();

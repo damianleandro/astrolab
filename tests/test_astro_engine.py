@@ -281,3 +281,86 @@ def test_sky_today_and_tarot_artwork_and_sources():
         assert card["light_and_shadow"]["light"] and card["light_and_shadow"]["shadow"]
 
     assert len(list_sources()) == 22
+
+
+def test_personal_tarot_profile_and_reduction():
+    from src.core.tarot_data import build_personal_tarot_profile
+
+    chart = calculate_natal_chart(
+        date_str="1990-06-15",
+        time_str="10:30",
+        lat=40.4168,
+        lon=-3.7038,
+        tz_name="Europe/Madrid",
+        city_name="Madrid, España",
+    )
+    profile = build_personal_tarot_profile(
+        date_str="1990-06-15",
+        natal_chart=chart,
+        name="Clara",
+        reference_year=2027,
+    )
+    assert profile["person_name"] == "Clara"
+    assert profile["current_year"] == 2027
+    # 15 + 06 + 1990 = 2011 -> 2+0+1+1 = 4 (El Emperador)
+    assert profile["birth_arcana"]["card"]["number"] == 4
+    assert "2011" in profile["birth_arcana"]["formula"]
+    # 15 + 06 + 2027 = 2048 -> 2+0+4+8 = 14 (La Templanza)
+    assert profile["year_arcana"]["card"]["number"] == 14
+    assert len(profile["big_three_arcana"]) == 3
+    assert profile["transparency_note"]
+    assert len(profile["sources"]) >= 3
+
+    # Unknown birth time omits Ascendant from Big Three arcana
+    chart_no_time = calculate_natal_chart(
+        date_str="1990-06-15",
+        time_str=None,
+        lat=40.4168,
+        lon=-3.7038,
+        tz_name="Europe/Madrid",
+        time_unknown=True,
+    )
+    profile_no_time = build_personal_tarot_profile("1990-06-15", natal_chart=chart_no_time)
+    assert len(profile_no_time["big_three_arcana"]) == 2
+
+    # Reduction to 22 maps cleanly to 0 (El Loco): 12 + 12 + 1960 = 1984 -> 1+9+8+4 = 22 -> 0
+    profile_fool = build_personal_tarot_profile("1960-12-12")
+    assert profile_fool["birth_arcana"]["card"]["number"] == 0
+    assert "22 → 0" in profile_fool["birth_arcana"]["formula"]
+
+
+def test_draw_personal_tarot_with_and_without_profile():
+    from src.core.astro_engine import calculate_personal_transits
+    from src.core.tarot_data import draw_personal_tarot
+
+    chart = calculate_natal_chart("1990-06-15", "10:30", 40.4168, -3.7038, "Europe/Madrid", "Madrid, España")
+    transits = calculate_personal_transits(chart, tz_name="Europe/Madrid")
+
+    res = draw_personal_tarot(
+        count=3,
+        allow_reversed=True,
+        natal_chart=chart,
+        transits_data=transits,
+        person_name="Clara",
+        birth_date="1990-06-15",
+        intention="Claridad en mi proyecto creativo",
+    )
+    assert res["personalized"] is True
+    assert "Clara" in res["greeting"]
+    assert res["intention"] == "Claridad en mi proyecto creativo"
+    assert "100% aleatorio" in res["methodology_note"]
+    assert res["personal_profile"] is not None
+    assert len(res["cards"]) == 3
+    for card in res["cards"]:
+        assert card["element"] in ("Fuego", "Tierra", "Aire", "Agua")
+        assert isinstance(card["personal_badges"], list)
+        assert isinstance(card["personal_connections"], list)
+        assert len(card["personal_connections"]) >= 1
+
+    # Without natal chart or birth date -> general reflective draw
+    general = draw_personal_tarot(count=1, allow_reversed=False)
+    assert general["personalized"] is False
+    assert general["personal_profile"] is None
+    assert len(general["cards"]) == 1
+    assert general["cards"][0]["is_reversed"] is False
+

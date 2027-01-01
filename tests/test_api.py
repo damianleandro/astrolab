@@ -284,3 +284,69 @@ def test_api_sinastria_endpoint(client: TestClient):
     source_ids = {s["id"] for s in syn["sources"]}
     assert {"RUD-1936", "GRE-1976", "EPIST-FORER"}.issubset(source_ids)
 
+
+def test_api_carta_includes_tarot_personal_and_personal_tarot_endpoint(client: TestClient):
+    # POST /api/carta returns tarot_personal tied to the user's name and natal chart
+    carta_res = client.post(
+        "/api/carta",
+        json={
+            "nombre": "Lucía",
+            "fecha": "1990-06-15",
+            "hora": "10:30",
+            "ciudad": "Madrid, España",
+            "sistema_casas": "whole_sign",
+        },
+    )
+    assert carta_res.status_code == 200
+    carta_body = carta_res.json()
+    assert "tarot_personal" in carta_body
+    tp = carta_body["tarot_personal"]
+    assert tp["person_name"] == "Lucía"
+    assert tp["birth_arcana"]["card"]["number"] == 4
+    assert len(tp["big_three_arcana"]) == 3
+
+    # POST /api/tarot/personal with complete birth data + intention
+    personal_res = client.post(
+        "/api/tarot/personal",
+        json={
+            "cantidad": 3,
+            "invertidas": True,
+            "intencion": "¿Qué priorizar esta semana?",
+            "nombre": "Lucía",
+            "fecha": "1990-06-15",
+            "hora": "10:30",
+            "hora_desconocida": False,
+            "ciudad": "Madrid, España",
+            "lat": 40.4168,
+            "lon": -3.7038,
+            "timezone": "Europe/Madrid",
+            "sistema_casas": "whole_sign",
+        },
+    )
+    assert personal_res.status_code == 200
+    p_body = personal_res.json()
+    assert p_body["personalized"] is True
+    assert "Lucía" in p_body["greeting"]
+    assert p_body["intention"] == "¿Qué priorizar esta semana?"
+    assert p_body["personal_profile"]["birth_arcana"]["card"]["number"] == 4
+    assert len(p_body["cards"]) == 3
+    assert all(len(c["personal_connections"]) >= 1 for c in p_body["cards"])
+
+    # POST /api/tarot/personal without birth data (general mode)
+    general_res = client.post(
+        "/api/tarot/personal",
+        json={
+            "cantidad": 1,
+            "invertidas": False,
+            "intencion": "Claridad general",
+        },
+    )
+    assert general_res.status_code == 200
+    g_body = general_res.json()
+    assert g_body["personalized"] is False
+    assert g_body["personal_profile"] is None
+    assert g_body["intention"] == "Claridad general"
+    assert len(g_body["cards"]) == 1
+    assert g_body["cards"][0]["is_reversed"] is False
+
+

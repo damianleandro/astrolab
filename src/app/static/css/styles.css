@@ -2390,6 +2390,305 @@ button.pill-link.dignity-pill:hover {
 }
 
 /* ==========================================================================
+   Active Profile Context Ribbon & Unified Personal Experience
+   ========================================================================== */
+.active-profile-bar {
+  background: color-mix(in srgb, var(--accent-brass-soft) 72%, var(--bg-surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-brass) 28%, var(--border-subtle));
+  padding: 0.48rem 1.25rem;
+}
+
+.active-profile-inner {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+
+.active-profile-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  font-size: 0.86rem;
+  color: var(--ink-primary);
+}
+
+.active-profile-label {
+  font-weight: 700;
+  color: var(--accent-brass);
+}
+
+.active-profile-sep {
+  color: var(--ink-muted);
+  user-select: none;
+}
+
+.active-profile-placement {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+
+.active-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* Personal Tarot Map Banner */
+.tarot-personal-banner {
+  margin-bottom: 1.15rem;
+  border-left: 3px solid var(--accent-brass);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent-brass-soft) 55%, var(--bg-surface)),
+    var(--bg-surface) 65%
+  );
+}
+
+.tarot-personal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.tarot-personal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 0.85rem;
+  margin: 0.85rem 0 0.75rem;
+}
+
+.tarot-personal-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tarot-personal-card-top {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+}
+
+.tarot-personal-thumb {
+  width: 56px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-inset);
+  flex-shrink: 0;
+}
+
+.tarot-personal-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.tarot-personal-meta h4 {
+  font-size: 0.96rem;
+  margin: 0;
+}
+
+.tarot-personal-formula {
+  font-size: 0.75rem;
+  color: var(--ink-secondary);
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.5rem;
+  line-height: 1.4;
+}
+
+.tarot-personal-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+/* Tarot Controls Enhancement */
+.tarot-controls-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.tarot-intention-field {
+  margin-bottom: 0;
+}
+
+.tarot-intention-field input {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  min-height: 44px;
+}
+
+.tarot-checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+/* Tarot Personal Reading Header & Card Connections */
+.tarot-spread-header {
+  margin-top: 1.15rem;
+  padding: 1rem 1.15rem;
+  background: var(--bg-elevated);
+  border: 1px solid color-mix(in srgb, var(--accent-brass) 30%, var(--border-subtle));
+  border-radius: var(--radius-md);
+}
+
+.tarot-spread-header h3 {
+  font-size: 1.12rem;
+  margin-bottom: 0.35rem;
+}
+
+.tarot-intention-quote {
+  margin: 0.45rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent-slate);
+  background: var(--accent-slate-soft);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-size: 0.92rem;
+}
+
+.tarot-personal-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.45rem 0 0.55rem;
+}
+
+.personal-match-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent-brass-soft);
+  color: var(--accent-brass);
+  border: 1px solid color-mix(in srgb, var(--accent-brass) 32%, transparent);
+}
+
+.tarot-personal-connections {
+  margin: 0.7rem 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent-slate-soft) 75%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--accent-slate) 25%, transparent);
+}
+
+.tarot-personal-connections h4 {
+  font-size: 0.88rem;
+  color: var(--accent-slate);
+  margin: 0 0 0.4rem;
+}
+
+.tarot-personal-connections ul {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+/* Almanac Personal Bridge */
+.almanac-personal-bridge {
+  margin-bottom: 1.25rem;
+  border-left: 3px solid var(--accent-slate);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent-slate-soft) 55%, var(--bg-surface)),
+    var(--bg-surface) 70%
+  );
+}
+
+.almanac-bridge-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+
+.almanac-bridge-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+
+/* Atlas "En tu carta" Subtle Badge */
+.atlas-in-chart-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.28rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-brass-soft);
+  color: var(--accent-brass);
+  border: 1px solid color-mix(in srgb, var(--accent-brass) 28%, transparent);
+  margin-bottom: 0.5rem;
+}
+
+.atlas-in-chart-subtle {
+  background: var(--bg-inset);
+  color: var(--ink-secondary);
+  border-color: var(--border-subtle);
+  font-weight: 500;
+}
+
+/* Journal Active Profile Indicator */
+.journal-profile-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--accent-brass);
+  background: var(--accent-brass-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-brass) 26%, transparent);
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.65rem;
+  margin: 0 0 0.85rem;
+}
+
+@media (max-width: 680px) {
+  .active-profile-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .tarot-personal-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
    Print Stylesheet (Ficha Imprimible / Guardar PDF limpia)
    ========================================================================== */
 @media print {

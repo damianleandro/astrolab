@@ -39,7 +39,12 @@ from src.core.db import (
 from src.core.knowledge_base import get_atlas_catalog, get_glossary
 from src.core.schools_engine import calculate_chinese_bazi, calculate_vedic_jyotish
 from src.core.sources import get_source, list_sources, resolve_sources
-from src.core.tarot_data import draw_tarot, list_all_major_arcana
+from src.core.tarot_data import (
+    build_personal_tarot_profile,
+    draw_personal_tarot,
+    draw_tarot,
+    list_all_major_arcana,
+)
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -62,6 +67,7 @@ if STATIC_DIR.exists():
 # --- Modelos Pydantic ---
 
 class CartaRequest(BaseModel):
+    nombre: str = Field(default="", max_length=80)
     fecha: str | None = Field(default=None, description="Fecha local AAAA-MM-DD")
     hora: str | None = Field(default="12:00", description="Hora local HH:MM")
     hora_desconocida: bool = Field(default=False)
@@ -77,6 +83,21 @@ class CartaRequest(BaseModel):
     mes: int | None = Field(default=None)
     dia: int | None = Field(default=None)
     hora_utc: float | None = Field(default=None)
+
+
+class PersonalTarotRequest(BaseModel):
+    cantidad: int = Field(default=3, ge=1, le=5)
+    invertidas: bool = Field(default=True)
+    intencion: str = Field(default="", max_length=240)
+    nombre: str = Field(default="", max_length=80)
+    fecha: str | None = Field(default=None)
+    hora: str | None = Field(default="12:00")
+    hora_desconocida: bool = Field(default=False)
+    ciudad: str = Field(default="")
+    lat: float | None = Field(default=None)
+    lon: float | None = Field(default=None)
+    timezone: str | None = Field(default=None)
+    sistema_casas: Literal["whole_sign", "placidus"] = Field(default="whole_sign")
 
 
 class ProfileCreateRequest(BaseModel):
@@ -253,6 +274,11 @@ def calcular_carta(req: CartaRequest):
             }
         if req.incluir_transitos:
             result["transitos_hoy"] = calculate_personal_transits(natal, tz_name=tz_name)
+        result["tarot_personal"] = build_personal_tarot_profile(
+            date_str=fecha,
+            natal_chart=natal,
+            name=req.nombre,
+        )
         return result
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -370,6 +396,43 @@ def obtener_tarot_galeria():
         "cartas": cartas,
         "sources": resolve_sources(["WAI-1910", "POL-1980", "JOD-2004", "EPIST-FORER"]),
     }
+
+
+@app.post("/api/tarot/personal")
+def obtener_tarot_personal(req: PersonalTarotRequest):
+    natal = None
+    transits = None
+    if req.fecha:
+        try:
+            city_val = req.ciudad.strip() or "Madrid, España"
+            ciudad, lat, lon, tz_name = _resolve_location(city_val, req.lat, req.lon, req.timezone)
+            natal = calculate_natal_chart(
+                date_str=req.fecha,
+                time_str=req.hora,
+                lat=lat,
+                lon=lon,
+                tz_name=tz_name,
+                city_name=ciudad,
+                house_system=req.sistema_casas,
+                time_unknown=req.hora_desconocida,
+            )
+            transits = calculate_personal_transits(natal, tz_name=tz_name)
+        except HTTPException:
+            # If city couldn't be resolved, still personalize via birth date & name
+            natal = None
+            transits = None
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return draw_personal_tarot(
+        count=req.cantidad,
+        allow_reversed=req.invertidas,
+        natal_chart=natal,
+        transits_data=transits,
+        person_name=req.nombre,
+        birth_date=req.fecha,
+        intention=req.intencion,
+    )
 
 
 @app.get("/api/tarot/{cantidad}")
