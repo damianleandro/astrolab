@@ -104,14 +104,74 @@ def test_api_profiles_and_journal_with_control(client: TestClient):
 
 def test_api_cities_glossary_sources_and_tarot(client: TestClient):
     assert len(client.get("/api/ciudades?q=mad").json()["ciudades"]) >= 1
+    glossary_all = client.get("/api/glosario").json()["terminos"]
+    assert len(glossary_all) == 22
     assert len(client.get("/api/glosario?q=ascendente").json()["terminos"]) >= 1
-    assert len(client.get("/api/fuentes").json()["fuentes"]) == 13
+    retro = next(t for t in glossary_all if t["slug"] == "retrogrado")
+    assert retro["video"]["youtube_id"]
+    assert retro["concrete_example"]
+
+    assert len(client.get("/api/fuentes").json()["fuentes"]) == 22
     assert client.get("/api/fuentes/PTO-150").status_code == 200
+    assert client.get("/api/fuentes/IAU-NASA").status_code == 200
+
+    # Tarot gallery & draw
+    gal_res = client.get("/api/tarot/galeria")
+    assert gal_res.status_code == 200
+    gal = gal_res.json()
+    assert gal["total"] == 22
+    assert len(gal["cartas"]) == 22
+    assert gal["cartas"][0]["image_url"] == "/static/img/tarot/00.webp"
+    assert gal["cartas"][11]["image_url"] == "/static/img/tarot/11.svg"
+    assert all(c["artwork_source"] and c["extended_meaning"] for c in gal["cartas"])
+
     assert client.get("/api/tarot/3").status_code == 200
     assert client.get("/api/tarot/99").status_code == 400
 
 
-def test_api_unknown_city_returns_honest_400_unless_manual_coords(client: TestClient):
+def test_api_geocodificar_local_and_global_fallback(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    # Local fast-path city
+    res_mad = client.get("/api/geocodificar?q=Madrid")
+    assert res_mad.status_code == 200
+    mad = res_mad.json()
+    assert mad["encontrado"] is True
+    assert mad["tz"] == "Europe/Madrid"
+    assert mad["source"] == "catalogo_local"
+
+    # Global fallback mocked cleanly for deterministic offline testing
+    from src.app import main as app_main
+
+    def fake_geocode(q: str):
+        if "tandil" in q.lower():
+            return {
+                "name": "Tandil",
+                "country": "Argentina",
+                "display_name": "Tandil, Buenos Aires, Argentina",
+                "lat": -37.3217,
+                "lon": -59.1332,
+                "tz": "America/Argentina/Buenos_Aires",
+                "timezone": "America/Argentina/Buenos_Aires",
+                "source": "open-meteo",
+            }
+        return None
+
+    monkeypatch.setattr(app_main, "geocode_city", fake_geocode)
+    res_tandil = client.get("/api/geocodificar?q=Tandil, Argentina")
+    assert res_tandil.status_code == 200
+    t_body = res_tandil.json()
+    assert t_body["source"] == "open-meteo"
+    assert t_body["lat"] == -37.3217
+    assert t_body["timezone"] == "America/Argentina/Buenos_Aires"
+
+    # Unknown city returns 404 on /api/geocodificar
+    assert client.get("/api/geocodificar?q=CiudadInventadaXYZ999").status_code == 404
+
+
+def test_api_unknown_city_returns_honest_400_unless_manual_coords(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    from src.app import main as app_main
+
+    monkeypatch.setattr(app_main, "geocode_city", lambda q: None)
+
     res = client.post(
         "/api/carta",
         json={
@@ -121,7 +181,7 @@ def test_api_unknown_city_returns_honest_400_unless_manual_coords(client: TestCl
         },
     )
     assert res.status_code == 400
-    assert "Ajustes manuales" in res.json()["detail"]
+    assert "Coordenadas y zona horaria" in res.json()["detail"]
 
     # Con coordenadas manuales y timezone sí debe calcular correctamente
     ok = client.post(
@@ -136,7 +196,31 @@ def test_api_unknown_city_returns_honest_400_unless_manual_coords(client: TestCl
         },
     )
     assert ok.status_code == 200
-    assert ok.json()["carta_natal"]["meta"]["city"] == "Pueblo Remoto"
+    body = ok.json()
+    assert body["carta_natal"]["meta"]["city"] == "Pueblo Remoto"
+    # Bi-Wheel sky_planets included in transitos_hoy
+    assert len(body["transitos_hoy"]["sky_planets"]) == 11
+
+
+def test_api_ciclos_vitales_endpoint(client: TestClient):
+    res = client.post(
+        "/api/ciclos-vitales",
+        json={
+            "fecha": "1990-06-15",
+            "hora": "10:30",
+            "ciudad": "Madrid, España",
+            "lat": 40.4168,
+            "lon": -3.7038,
+            "timezone": "Europe/Madrid",
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["birth_date"] == "1990-06-15"
+    assert len(data["cycles"]["saturno"]["returns"]) == 2
+    assert data["cycles"]["jupiter"]["highlighted_return"] is not None
+    assert len(data["cycles"]["nodos_lunares"]["returns"]) >= 3
+    assert data["cycles"]["saturno"]["guide"]["id"] == "retorno_saturno"
 
 
 def test_api_almanaque_endpoint(client: TestClient):
@@ -150,7 +234,7 @@ def test_api_almanaque_endpoint(client: TestClient):
     assert len(data["living_pillars"]) == 4
 
 
-def test_api_atlas_endpoint_complete_and_13_sources(client: TestClient):
+def test_api_atlas_endpoint_complete_and_22_sources(client: TestClient):
     res = client.get("/api/atlas")
     assert res.status_code == 200
     atlas = res.json()
@@ -159,10 +243,12 @@ def test_api_atlas_endpoint_complete_and_13_sources(client: TestClient):
     assert len(atlas["houses"]) == 12
     assert len(atlas["aspects"]) == 5
     assert len(atlas["beginner_guide"]) == 3
+    assert len(atlas["life_cycles"]) == 3
 
     all_ids = {f["id"] for f in client.get("/api/fuentes").json()["fuentes"]}
+    assert len(all_ids) == 22
     referenced = set()
-    for bucket in ("signs", "planets", "houses", "aspects", "beginner_guide"):
+    for bucket in ("signs", "planets", "houses", "aspects", "beginner_guide", "life_cycles"):
         for item in atlas[bucket]:
             referenced.update(item.get("sources", []))
     assert referenced == all_ids

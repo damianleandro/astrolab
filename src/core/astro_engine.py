@@ -16,6 +16,7 @@ import swisseph as swe
 
 from src.core.editorial_content import (
     INGRESS_GUIDES,
+    LIFE_CYCLE_GUIDES,
     LIVING_ALMANAC_PILLARS,
     LUNATION_GUIDES,
     SIGN_SEASON_ESSAYS,
@@ -197,6 +198,8 @@ def compute_aspects(
                             "nature": meta["nature"],
                             "tone": meta["tone"],
                             "plain_meaning": meta["plain_meaning"],
+                            "extended_meaning": meta.get("extended_meaning", ""),
+                            "example": meta.get("example", ""),
                             "advice": meta["advice"],
                             "summary": _build_aspect_sentence(p1["name"], p2["name"], aspect_name, cross),
                             "sources": resolve_sources(meta["sources"]),
@@ -333,6 +336,7 @@ def calculate_natal_chart(
                     "name": h_meta["name"],
                     "area": h_meta["area"],
                     "plain_meaning": h_meta["plain_meaning"],
+                    "extended_meaning": h_meta.get("extended_meaning", ""),
                     "reflection": h_meta["reflection"],
                     "planets_in_house": [],
                     "sources": resolve_sources(h_meta["sources"]),
@@ -400,8 +404,11 @@ def calculate_natal_chart(
                 "question": p_meta["question"],
                 "astronomy": p_meta["astronomy"],
                 "plain_meaning": p_meta["plain_meaning"],
+                "extended_meaning": p_meta.get("extended_meaning", ""),
+                "sign_extended_meaning": sign_data.get("extended_meaning", ""),
                 "in_sign_reading": specific_meaning,
                 "retrograde_note": p_meta["retrograde_note"],
+                "retrograde_natal_vs_transit": p_meta.get("retrograde_natal_vs_transit", ""),
                 "reflection": sign_data["reflection"],
                 "sources": resolve_sources(p_meta["sources"]),
             }
@@ -467,6 +474,7 @@ def calculate_natal_chart(
             "position": sun_p["formatted"],
             "house": sun_p["house"],
             "reading": sun_p["in_sign_reading"],
+            "extended_meaning": sun_p["sign_extended_meaning"],
             "reflection": sun_p["reflection"],
             "sources": resolve_sources(["SWISS", "PTO-150", "RUD-1936"]),
         },
@@ -476,6 +484,7 @@ def calculate_natal_chart(
             "position": moon_p["formatted"],
             "house": moon_p["house"],
             "reading": moon_p["in_sign_reading"],
+            "extended_meaning": moon_p["sign_extended_meaning"],
             "reflection": moon_p["reflection"],
             "sources": resolve_sources(["SWISS", "PTO-150", "ARR-1975"]),
         },
@@ -486,6 +495,7 @@ def calculate_natal_chart(
                 "position": angles["ascendant"]["formatted"],
                 "house": 1,
                 "reading": angles["ascendant"]["plain_meaning"],
+                "extended_meaning": get_sign_by_index(angles["ascendant"]["sign_index"]).get("extended_meaning", ""),
                 "reflection": angles["ascendant"]["reflection"],
                 "sources": resolve_sources(["SWISS", "VAL-175", "BREN-2017"]),
             }
@@ -500,6 +510,7 @@ def calculate_natal_chart(
                     "suponemos cuando falta la hora exacta: tu Sol, Luna, planetas y aspectos siguen "
                     "siendo totalmente válidos (la Luna puede variar hasta ±6° en 12 horas)."
                 ),
+                "extended_meaning": "",
                 "reflection": "Si encuentras tu hora aproximada en tu partida de nacimiento, podrás añadirla luego para desbloquear Ascendente y Casas.",
                 "sources": resolve_sources(["SWISS", "BREN-2017"]),
             }
@@ -598,6 +609,7 @@ def calculate_personal_transits(natal_chart: dict, tz_name: str = "Europe/Madrid
         "as_of_utc": sky["utc_datetime"],
         "moon_phase": sky["moon_phase"],
         "active_retrogrades": sky["retrogrades"],
+        "sky_planets": sky["planets"],
         "transits": enriched,
         "methodology_note": (
             "Los tránsitos comparan la posición real del cielo hoy con tu carta natal usando orbes "
@@ -1035,4 +1047,232 @@ def calculate_synastry(
             "propone preguntas de diálogo basadas en contrastes y afinidades simbólicas."
         ),
         "sources": resolve_sources(["RUD-1936", "GRE-1976", "EPIST-FORER"]),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Calculadora de Retornos y Ciclos Vitales (Saturno, Júpiter y Nodos Lunares)
+# ---------------------------------------------------------------------------
+
+def _signed_lon_diff(lon: float, target_lon: float) -> float:
+    """Return signed shortest angular difference (lon - target_lon) in [-180, +180)."""
+    return ((lon - target_lon + 180.0) % 360.0) - 180.0
+
+
+def _find_return_passes_in_window(
+    pid: int,
+    target_lon: float,
+    start_jd: float,
+    end_jd: float,
+    step_days: float,
+    birth_jd: float,
+    tz: ZoneInfo | timezone,
+) -> list[dict]:
+    """Find all exact conjunction passes of body `pid` over `target_lon` within [start_jd, end_jd]."""
+    passes: list[dict] = []
+    jd = start_jd
+    lon_prev, _ = _calc_lon_speed(jd, pid)
+    err_prev = _signed_lon_diff(lon_prev, target_lon)
+
+    while jd < end_jd:
+        nxt = min(jd + step_days, end_jd)
+        lon_curr, _ = _calc_lon_speed(nxt, pid)
+        err_curr = _signed_lon_diff(lon_curr, target_lon)
+
+        crossed = (
+            ((err_prev < 0.0 <= err_curr) or (err_prev > 0.0 >= err_curr))
+            and abs(err_curr - err_prev) < 90.0
+        )
+        if crossed:
+            lo, hi = jd, nxt
+            lo_err = err_prev
+            mid = (lo + hi) / 2.0
+            for _ in range(38):
+                mid = (lo + hi) / 2.0
+                lon_mid, _ = _calc_lon_speed(mid, pid)
+                mid_err = _signed_lon_diff(lon_mid, target_lon)
+                if abs(mid_err) < 0.001:
+                    break
+                if (lo_err < 0.0 and mid_err < 0.0) or (lo_err > 0.0 and mid_err > 0.0):
+                    lo = mid
+                    lo_err = mid_err
+                else:
+                    hi = mid
+
+            # Deduplicate passes within 2 days of an existing pass
+            if not passes or abs(mid - passes[-1]["julian_day"]) > 2.0:
+                lon_exact, speed_exact = _calc_lon_speed(mid, pid)
+                utc_dt = _jd_to_utc_dt(mid)
+                local_dt = utc_dt.astimezone(tz)
+                s_info = longitude_to_sign_info(lon_exact)
+                passes.append(
+                    {
+                        "julian_day": round(mid, 6),
+                        "local_date": local_dt.strftime("%Y-%m-%d"),
+                        "local_datetime": local_dt.strftime("%Y-%m-%d %H:%M"),
+                        "utc_datetime": utc_dt.strftime("%Y-%m-%d %H:%M UTC"),
+                        "age_years": round((mid - birth_jd) / 365.2425, 1),
+                        "is_retrograde_pass": speed_exact < 0.0,
+                        "formatted": s_info["formatted"],
+                    }
+                )
+        jd = nxt
+        err_prev = err_curr
+
+    return passes
+
+
+def _classify_return_status(passes: list[dict], now_jd: float) -> tuple[str, float]:
+    first_jd = passes[0]["julian_day"]
+    last_jd = passes[-1]["julian_day"]
+    if (first_jd - 120.0) <= now_jd <= (last_jd + 120.0):
+        status = "activo"
+    elif last_jd < now_jd:
+        status = "pasado"
+    else:
+        status = "próximo"
+    years_from_now = round((first_jd - now_jd) / 365.2425, 1)
+    return status, years_from_now
+
+
+def _build_return_event(
+    occurrence: int,
+    label: str,
+    passes: list[dict],
+    now_jd: float,
+) -> dict | None:
+    if not passes:
+        return None
+    status, years_from_now = _classify_return_status(passes, now_jd)
+    primary = passes[0]
+    return {
+        "occurrence": occurrence,
+        "label": label,
+        "primary_date": primary["local_date"],
+        "primary_utc": primary["utc_datetime"],
+        "age_years": primary["age_years"],
+        "status": status,
+        "years_from_now": years_from_now,
+        "passes_count": len(passes),
+        "passes": passes,
+    }
+
+
+def calculate_life_cycles(natal_chart: dict) -> dict:
+    """Calculate exact dates of Saturn Returns (~29.5y & ~59y), Jupiter Returns (~11.86y),
+    and Lunar Node Returns (~18.6y) using Swiss Ephemeris bisection, paired with LIFE_CYCLE_GUIDES.
+    """
+    meta = natal_chart["meta"]
+    birth_jd = float(meta["julian_day"])
+    tz_name = meta.get("timezone") or "UTC"
+    try:
+        tz: ZoneInfo | timezone = ZoneInfo(tz_name)
+    except ZoneInfoNotFoundError:
+        tz = timezone.utc
+        tz_name = "UTC"
+
+    now_utc = datetime.now(timezone.utc)
+    now_hour = now_utc.hour + now_utc.minute / 60.0 + now_utc.second / 3600.0
+    now_jd = swe.julday(now_utc.year, now_utc.month, now_utc.day, now_hour)
+    current_age = round((now_jd - birth_jd) / 365.2425, 1)
+
+    planets_by_name = {p["name"]: p for p in natal_chart["planets"]}
+    saturn_natal = planets_by_name["Saturno"]
+    jupiter_natal = planets_by_name["Júpiter"]
+    node_natal = planets_by_name["Nodo Norte"]
+
+    # 1. Saturn Returns (1st ~29.46y and 2nd ~58.92y)
+    saturn_returns: list[dict] = []
+    for occ, approx_yr, title_label in [
+        (1, 29.46, "1.º Retorno de Saturno"),
+        (2, 58.92, "2.º Retorno de Saturno"),
+    ]:
+        win_start = birth_jd + (approx_yr - 2.2) * 365.2425
+        win_end = birth_jd + (approx_yr + 2.2) * 365.2425
+        passes = _find_return_passes_in_window(
+            swe.SATURN, saturn_natal["longitude"], win_start, win_end, 10.0, birth_jd, tz
+        )
+        ev = _build_return_event(occ, title_label, passes, now_jd)
+        if ev:
+            saturn_returns.append(ev)
+
+    # 2. Jupiter Returns (~11.862y each — up to 7 cycles ~83y, highlighting closest/upcoming)
+    jupiter_returns: list[dict] = []
+    for occ in range(1, 8):
+        approx_yr = occ * 11.862
+        win_start = birth_jd + (approx_yr - 1.3) * 365.2425
+        win_end = birth_jd + (approx_yr + 1.3) * 365.2425
+        passes = _find_return_passes_in_window(
+            swe.JUPITER, jupiter_natal["longitude"], win_start, win_end, 8.0, birth_jd, tz
+        )
+        ev = _build_return_event(occ, f"{occ}.º Retorno de Júpiter", passes, now_jd)
+        if ev:
+            jupiter_returns.append(ev)
+
+    jupiter_highlight = None
+    if jupiter_returns:
+        upcoming_jup = [r for r in jupiter_returns if r["status"] in ("activo", "próximo")]
+        jupiter_highlight = upcoming_jup[0] if upcoming_jup else jupiter_returns[-1]
+
+    # 3. Lunar Node Returns (~18.613y each — 1st ~18.6y, 2nd ~37.2y, 3rd ~55.8y, 4th ~74.4y)
+    node_returns: list[dict] = []
+    for occ in range(1, 5):
+        approx_yr = occ * 18.613
+        win_start = birth_jd + (approx_yr - 1.1) * 365.2425
+        win_end = birth_jd + (approx_yr + 1.1) * 365.2425
+        passes = _find_return_passes_in_window(
+            swe.TRUE_NODE, node_natal["longitude"], win_start, win_end, 5.0, birth_jd, tz
+        )
+        ev = _build_return_event(occ, f"{occ}.º Retorno Nodal", passes, now_jd)
+        if ev:
+            node_returns.append(ev)
+
+    node_highlight = None
+    if node_returns:
+        upcoming_nod = [r for r in node_returns if r["status"] in ("activo", "próximo")]
+        node_highlight = upcoming_nod[0] if upcoming_nod else node_returns[-1]
+
+    return {
+        "birth_date": meta["date"],
+        "city": meta["city"],
+        "timezone": tz_name,
+        "as_of_utc": now_utc.strftime("%Y-%m-%d %H:%M UTC"),
+        "current_age_years": current_age,
+        "cycles": {
+            "saturno": {
+                "planet": "Saturno",
+                "glyph": saturn_natal["glyph"],
+                "natal_position": saturn_natal["formatted"],
+                "natal_longitude": saturn_natal["longitude"],
+                "natal_house": saturn_natal.get("house"),
+                "returns": saturn_returns,
+                "guide": LIFE_CYCLE_GUIDES["retorno_saturno"],
+            },
+            "jupiter": {
+                "planet": "Júpiter",
+                "glyph": jupiter_natal["glyph"],
+                "natal_position": jupiter_natal["formatted"],
+                "natal_longitude": jupiter_natal["longitude"],
+                "natal_house": jupiter_natal.get("house"),
+                "highlighted_return": jupiter_highlight,
+                "returns": jupiter_returns,
+                "guide": LIFE_CYCLE_GUIDES["retorno_jupiter"],
+            },
+            "nodos_lunares": {
+                "planet": "Nodos Lunares",
+                "glyph": node_natal["glyph"],
+                "natal_position": node_natal["formatted"],
+                "natal_longitude": node_natal["longitude"],
+                "natal_house": node_natal.get("house"),
+                "highlighted_return": node_highlight,
+                "returns": node_returns,
+                "guide": LIFE_CYCLE_GUIDES["retorno_nodos"],
+            },
+        },
+        "methodology_note": (
+            "Las fechas exactas de cada retorno se calculan mediante bisección numérica sobre efemérides "
+            "Swiss Ephemeris (precisión < 0,001°). Debido a las retrogradaciones aparentes, un mismo retorno "
+            "puede cruzar tu grado natal entre una y tres veces a lo largo de varios meses."
+        ),
+        "sources": resolve_sources(["SWISS", "IAU-NASA", "GRE-1976", "HAN-1976", "BRA-1992", "RUD-1936"]),
     }

@@ -222,6 +222,152 @@ SOURCES: dict[str, dict] = {
         ),
         "url": "https://www.nature.com/articles/318419a0",
     },
+    "DOR-075": {
+        "id": "DOR-075",
+        "short": "Doroteo de Sidón, Carmen Astrologicum (s. I d. C.)",
+        "author": "Doroteo de Sidón",
+        "title": "Carmen Astrologicum (Pentateuco astrológico)",
+        "year": "c. 75 d. C.",
+        "tradition": "Astrología helenística",
+        "epistemology": "tradicion_clasica",
+        "epistemology_label": "Tradición helenística",
+        "summary": (
+            "Poema didáctico en cinco libros que sentó las bases de la astrología helenística natal y "
+            "electiva. Conservado a través de traducciones al persa medio y al árabe, sistematizó las "
+            "triplicidades, los señores de secta, las dignidades planetarias y la lectura de ciclos de vida."
+        ),
+        "url": "https://en.wikipedia.org/wiki/Dorotheus_of_Sidon",
+    },
+    "BIR-1029": {
+        "id": "BIR-1029",
+        "short": "Al-Biruni, Kitab al-Tafhim (1029)",
+        "author": "Abu Rayhan al-Biruni",
+        "title": "Kitab al-Tafhim li-Awa'il Sina'at al-Tanjim (El libro de instrucción en los elementos del arte de la astrología)",
+        "year": "1029",
+        "tradition": "Astronomía y astrología islámica medieval",
+        "epistemology": "tradicion_clasica",
+        "epistemology_label": "Puente astronómico-clásico medieval",
+        "summary": (
+            "Manual enciclopédico escrito en formato de preguntas y respuestas por uno de los mayores "
+            "científicos, matemáticos y astrónomos de la Edad de Oro islámica. Explica con extraordinaria "
+            "claridad geometría esférica, astronomía posicional, dignidades esenciales y orbes planetarios, "
+            "manteniendo siempre una postura sobria y crítica frente a la credulidad."
+        ),
+        "url": "https://en.wikipedia.org/wiki/Al-Biruni",
+    },
+    "KEP-1609": {
+        "id": "KEP-1609",
+        "short": "Johannes Kepler, Astronomia Nova (1609) & Tertius Interveniens (1610)",
+        "author": "Johannes Kepler",
+        "title": "Astronomia Nova (1609) & Tertius Interveniens (1610)",
+        "year": "1609–1610",
+        "tradition": "Astronomía moderna temprana y epistemología",
+        "epistemology": "marco_cientifico",
+        "epistemology_label": "Mecánica orbital y crítica al fatalismo",
+        "summary": (
+            "En Astronomia Nova Kepler formuló las leyes del movimiento planetario elíptico que explican "
+            "geométricamente por qué los planetas parecen retrogradar desde la Tierra. En Tertius Interveniens "
+            "defendió una postura intermedia y crítica: rechazó las predicciones fatalistas y supersticiosas, "
+            "invitando a no confundir el cálculo celeste con determinismo sobre la voluntad humana."
+        ),
+        "url": "https://en.wikipedia.org/wiki/Astronomia_nova",
+    },
+    "GEO-2019": {
+        "id": "GEO-2019",
+        "short": "Demetra George, Ancient Astrology in Theory and Practice (2019–2022)",
+        "author": "Demetra George",
+        "title": "Ancient Astrology in Theory and Practice: A Manual of Traditional Techniques (Vol. I & II)",
+        "year": "2019–2022",
+        "tradition": "Investigación histórica y práctica tradicional",
+        "epistemology": "investigacion_historica",
+        "epistemology_label": "Síntesis histórico-académica",
+        "summary": (
+            "Tratado moderno de referencia que traduce y explica con rigor pedagógico las técnicas "
+            "helenísticas y medievales: dignidades esenciales, planetas peregrinos, secta diurna/nocturna, "
+            "condiciones de visibilidad solar y significados de las doce casas para lectores contemporáneos."
+        ),
+        "url": "https://www.demetra-george.com/",
+    },
+    "SAS-1985": {
+        "id": "SAS-1985",
+        "short": "Howard Sasportas, The Twelve Houses (1985)",
+        "author": "Howard Sasportas",
+        "title": "The Twelve Houses: An Introduction to the Houses in Astrological Interpretation",
+        "year": "1985",
+        "tradition": "Astrología psicológica moderna",
+        "epistemology": "tradicion_psicologica",
+        "epistemology_label": "Enfoque psicológico moderno",
+        "summary": (
+            "Obra clásica de la astrología humanista y psicológica dedicada a las doce casas. Traduce cada "
+            "casa en escenarios humanos reconocibles —infancia, vocación, vínculos, salud cotidiana y mundo "
+            "interior— con calidez, ejemplos claros y sin fatalismo."
+        ),
+        "url": "https://www.astro.com/astrowiki/en/Howard_Sasportas",
+    },
+    "BRA-1992": {
+        "id": "BRA-1992",
+        "short": "Bernadette Brady, Predictive Astrology: The Eagle and the Lark (1992)",
+        "author": "Bernadette Brady",
+        "title": "Predictive Astrology: The Eagle and the Lark",
+        "year": "1992",
+        "tradition": "Astrología contemporánea de ciclos y tránsitos",
+        "epistemology": "tradicion_psicologica",
+        "epistemology_label": "Ciclos y tránsitos contemporáneos",
+        "summary": (
+            "Manual de referencia sobre ciclos planetarios, retornos (Saturno, Júpiter, nodos y solares), "
+            "bucles de retrogradación en tránsito y cómo distinguir procesos estructurales de larga duración "
+            "frente a activaciones pasajeras, siempre enfatizando el libre albedrío."
+        ),
+        "url": "https://www.bernadettebrady.com/",
+    },
+    "POL-1980": {
+        "id": "POL-1980",
+        "short": "Rachel Pollack, Seventy-Eight Degrees of Wisdom (1980)",
+        "author": "Rachel Pollack",
+        "title": "Seventy-Eight Degrees of Wisdom: A Tarot Journey to Self-Awareness",
+        "year": "1980",
+        "tradition": "Tarot simbólico y psicológico moderno",
+        "epistemology": "tradicion_simbolica",
+        "epistemology_label": "Tarot psicológico moderno",
+        "summary": (
+            "Considerada la obra fundacional del Tarot psicológico contemporáneo. Interpreta los 22 Arcanos "
+            "Mayores de la baraja Rider-Waite-Smith como un viaje de maduración humana —con luces, sombras y "
+            "dilemas cotidianos— desvinculándolo de la superstición adivinatoria."
+        ),
+        "url": "https://en.wikipedia.org/wiki/Rachel_Pollack",
+    },
+    "JOD-2004": {
+        "id": "JOD-2004",
+        "short": "Jodorowsky & Costa, La vía del Tarot (2004)",
+        "author": "Alejandro Jodorowsky & Marianne Costa",
+        "title": "La vía del Tarot (La Voie du Tarot)",
+        "year": "2004",
+        "tradition": "Tarot terapéutico y espejo simbólico",
+        "epistemology": "tradicion_simbolica",
+        "epistemology_label": "Tarot como espejo simbólico",
+        "summary": (
+            "Referencia indispensable en lengua española sobre el Tarot entendido como lenguaje visual "
+            "para explorar el presente, dialogar con el inconsciente y estimular la creatividad personal, "
+            "rechazando expresamente la idea de un futuro cerrado o inamovible."
+        ),
+        "url": "https://es.wikipedia.org/wiki/La_v%C3%ADa_del_Tarot",
+    },
+    "IAU-NASA": {
+        "id": "IAU-NASA",
+        "short": "IAU & NASA JPL — Definiciones Astronómicas Oficiales",
+        "author": "Unión Astronómica Internacional (IAU) & NASA JPL Solar System Dynamics",
+        "title": "IAU Astronomical Standards & NASA JPL Solar System Dynamics (Ephemeris & Orbital Mechanics)",
+        "year": "Vigente (estándares IAU / JPL)",
+        "tradition": "Astronomía observacional y mecánica celeste",
+        "epistemology": "hecho_astronomico",
+        "epistemology_label": "Definición astronómica oficial",
+        "summary": (
+            "Referencias científicas internacionales que definen el plano de la eclíptica, los equinoccios "
+            "y solsticios, la precesión axial terrestre (~25.772 años), el movimiento retrógrado aparente por "
+            "paralaje orbital, el ciclo sinódico lunar (~29,53 días) y los nodos de la órbita lunar."
+        ),
+        "url": "https://ssd.jpl.nasa.gov/",
+    },
 }
 
 

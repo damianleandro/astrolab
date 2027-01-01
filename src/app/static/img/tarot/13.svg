@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 720" width="480" height="720" role="img" aria-label="Arcano XIII — La Muerte (Renovación)">
+  <defs>
+    <linearGradient id="sky13" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#244B6E" stop-opacity="0.20"/>
+      <stop offset="55%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#F2E8D9"/>
+    </linearGradient>
+    <radialGradient id="dawn13" cx="50%" cy="64%" r="40%">
+      <stop offset="0%" stop-color="#946326" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#A54632" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FAF7F2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="720" fill="url(#sky13)"/>
+  <rect x="18" y="18" width="444" height="684" rx="14" fill="none" stroke="#1B2432" stroke-width="2.2"/>
+  <rect x="28" y="28" width="424" height="664" rx="10" fill="none" stroke="#946326" stroke-width="1.2"/>
+  <rect x="38" y="38" width="404" height="644" rx="6" fill="none" stroke="#1B2432" stroke-width="0.9" stroke-opacity="0.45"/>
+
+  <!-- Rising Sun between Two Towers on the Horizon (Rider-Waite renewal motif) -->
+  <circle cx="240" cy="462" r="145" fill="url(#dawn13)"/>
+  <g stroke="#946326" stroke-width="1.4" stroke-opacity="0.7">
+    <line x1="240" y1="452" x2="240" y2="310"/>
+    <line x1="240" y1="452" x2="178" y2="332"/>
+    <line x1="240" y1="452" x2="302" y2="332"/>
+    <line x1="240" y1="452" x2="132" y2="375"/>
+    <line x1="240" y1="452" x2="348" y2="375"/>
+    <line x1="240" y1="452" x2="112" y2="430"/>
+    <line x1="240" y1="452" x2="368" y2="430"/>
+  </g>
+  <path d="M188,468 A52,52 0 0,1 292,468 Z" fill="#946326" fill-opacity="0.82" stroke="#1B2432" stroke-width="1.8"/>
+
+  <!-- Twin Horizon Towers -->
+  <g fill="#FAF7F2" stroke="#1B2432" stroke-width="1.8">
+    <rect x="122" y="366" width="52" height="106"/>
+    <rect x="306" y="366" width="52" height="106"/>
+    <path d="M118,366 L118,354 L132,354 L132,362 L144,362 L144,354 L156,354 L156,362 L168,362 L168,354 L178,354 L178,366 Z" fill="#244B6E" fill-opacity="0.25"/>
+    <path d="M302,366 L302,354 L316,354 L316,362 L328,362 L328,354 L340,354 L340,362 L352,362 L352,354 L362,354 L362,366 Z" fill="#244B6E" fill-opacity="0.25"/>
+    <rect x="142" y="394" width="12" height="24" rx="6" fill="#1B2432"/>
+    <rect x="326" y="394" width="12" height="24" rx="6" fill="#1B2432"/>
+  </g>
+
+  <!-- River of transition flowing smoothly across lower field -->
+  <path d="M38,470 L442,470 L442,682 L38,682 Z" fill="#244B6E" fill-opacity="0.1"/>
+  <path d="M38,472 L442,472" stroke="#1B2432" stroke-width="1.8"/>
+  <path d="M80,520 Q160,502 240,524 T400,518" fill="none" stroke="#244B6E" stroke-width="1.6" stroke-opacity="0.55"/>
+  <path d="M72,562 Q165,545 245,568 T408,558" fill="none" stroke="#244B6E" stroke-width="1.4" stroke-opacity="0.45"/>
+
+  <!-- Central Mystic White Rose Emblem (5 petals of immortality & renewal) -->
+  <g transform="translate(240, 212)">
+    <circle cx="0" cy="0" r="88" fill="#1B2432" stroke="#946326" stroke-width="2.5"/>
+    <circle cx="0" cy="0" r="78" fill="none" stroke="#FAF7F2" stroke-width="0.9" stroke-dasharray="3 4"/>
+    <!-- 5 Outer Petals -->
+    <g fill="#FAF7F2" stroke="#1B2432" stroke-width="1.6">
+      <path d="M0,-14 C22,-48 48,-36 16,-8 C54,-18 58,12 14,10 C42,36 18,54 0,18 C-18,54 -42,36 -14,10 C-58,12 -54,-18 -16,-8 C-48,-36 -22,-48 0,-14 Z"/>
+    </g>
+    <!-- 5 Inner Petals -->
+    <g fill="#FAF7F2" stroke="#946326" stroke-width="1.3" transform="rotate(36) scale(0.58)">
+      <path d="M0,-14 C22,-48 48,-36 16,-8 C54,-18 58,12 14,10 C42,36 18,54 0,18 C-18,54 -42,36 -14,10 C-58,12 -54,-18 -16,-8 C-48,-36 -22,-48 0,-14 Z"/>
+    </g>
+    <circle cx="0" cy="0" r="10" fill="#946326"/>
+    <circle cx="0" cy="0" r="4" fill="#FAF7F2"/>
+  </g>
+
+  <!-- Stylized Scythe & Sprouting Botanical Branch crossed at bottom (harvest & rebirth) -->
+  <g stroke="#1B2432" stroke-width="2" fill="none" stroke-linecap="round">
+    <!-- Crescent scythe blade -->
+    <path d="M134,634 L298,538" stroke="#946326" stroke-width="3.2"/>
+    <path d="M298,538 C346,530 374,562 350,602 C340,574 316,558 286,552 Z" fill="#FAF7F2" stroke="#1B2432" stroke-width="1.8"/>
+    <!-- Fresh green sprout crossing -->
+    <path d="M340,636 Q260,604 176,550" stroke="#2B624F" stroke-width="2.6"/>
+    <path d="M226,579 C212,556 232,542 242,562 Z" fill="#2B624F" stroke="#1B2432" stroke-width="1.2"/>
+    <path d="M196,562 C176,544 192,526 208,548 Z" fill="#2B624F" stroke="#1B2432" stroke-width="1.2"/>
+    <path d="M266,600 C276,576 296,584 282,606 Z" fill="#2B624F" stroke="#1B2432" stroke-width="1.2"/>
+  </g>
+</svg>

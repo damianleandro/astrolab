@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 720" width="480" height="720" role="img" aria-label="Arcano XV — El Diablo">
+  <defs>
+    <radialGradient id="bg15" cx="50%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#E6DDD0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="720" fill="url(#bg15)"/>
+  <rect x="18" y="18" width="444" height="684" rx="14" fill="none" stroke="#1B2432" stroke-width="2.2"/>
+  <rect x="28" y="28" width="424" height="664" rx="10" fill="none" stroke="#946326" stroke-width="1.2"/>
+  <rect x="38" y="38" width="404" height="644" rx="6" fill="#1B2432" fill-opacity="0.06" stroke="#1B2432" stroke-width="0.9" stroke-opacity="0.5"/>
+
+  <!-- Dark observatory arch -->
+  <path d="M74,644 L74,230 A166,166 0 0,1 406,230 L406,644 Z" fill="#1B2432" fill-opacity="0.9" stroke="#946326" stroke-width="1.8"/>
+
+  <!-- Inverted Golden Star / Pentacle (material shadow & awakening) -->
+  <g transform="translate(240, 178)" stroke="#946326" stroke-width="2" fill="none">
+    <circle cx="0" cy="0" r="52" stroke-dasharray="3 4"/>
+    <polygon points="0,44 -26,-36 42,14 -42,14 26,-36" fill="#A54632" fill-opacity="0.32" stroke="#D4A657" stroke-width="2"/>
+    <circle cx="0" cy="0" r="8" fill="#FAF7F2"/>
+  </g>
+
+  <!-- Stylized Goat Horns & Torch of Awareness -->
+  <g stroke="#D4A657" stroke-width="2.4" fill="none" stroke-linecap="round">
+    <path d="M210,270 C165,248 130,206 142,158 C154,184 182,205 218,224"/>
+    <path d="M270,270 C315,248 350,206 338,158 C326,184 298,205 262,224"/>
+  </g>
+
+  <!-- Central Pedestal Block (Material Anchor) -->
+  <g stroke="#FAF7F2" stroke-width="1.6">
+    <rect x="166" y="346" width="148" height="106" rx="4" fill="#244B6E" stroke="#D4A657" stroke-width="2"/>
+    <rect x="180" y="360" width="120" height="78" fill="none" stroke="#FAF7F2" stroke-opacity="0.4" stroke-dasharray="4 4"/>
+    <!-- Central Iron Ring on Pedestal -->
+    <circle cx="240" cy="400" r="18" fill="none" stroke="#D4A657" stroke-width="4"/>
+  </g>
+
+  <!-- Illuminated Torch above Pedestal (lucidity over illusion) -->
+  <g transform="translate(240, 294)">
+    <rect x="-7" y="4" width="14" height="44" rx="3" fill="#946326" stroke="#FAF7F2" stroke-width="1.2"/>
+    <path d="M0,-34 C16,-14 14,4 0,10 C-14,4 -16,-14 0,-34 Z" fill="#A54632" stroke="#FAF7F2" stroke-width="1.3"/>
+    <path d="M0,-20 C7,-8 6,2 0,6 C-6,2 -7,-8 0,-20 Z" fill="#FAF7F2"/>
+  </g>
+
+  <!-- Two Loosely Draped Chains with WIDE OPEN Collars (Rider-Waite psychological key: they can be lifted off!) -->
+  <g fill="none" stroke="#D4A657" stroke-width="3" stroke-linecap="round">
+    <!-- Left loose chain -->
+    <path d="M224,406 C192,455 170,486 146,510" stroke-dasharray="9 6"/>
+    <!-- Left WIDE open loop (clearly loose and removable) -->
+    <ellipse cx="132" cy="542" rx="34" ry="26" stroke="#FAF7F2" stroke-width="2.6"/>
+    <ellipse cx="132" cy="542" rx="26" ry="18" stroke="#D4A657" stroke-width="1.2" stroke-dasharray="3 3"/>
+    <!-- Spark of freedom inside -->
+    <circle cx="132" cy="542" r="5" fill="#A54632" stroke="none"/>
+
+    <!-- Right loose chain -->
+    <path d="M256,406 C288,455 310,486 334,510" stroke-dasharray="9 6"/>
+    <!-- Right WIDE open loop -->
+    <ellipse cx="348" cy="542" rx="34" ry="26" stroke="#FAF7F2" stroke-width="2.6"/>
+    <ellipse cx="348" cy="542" rx="26" ry="18" stroke="#D4A657" stroke-width="1.2" stroke-dasharray="3 3"/>
+    <circle cx="348" cy="542" r="5" fill="#A54632" stroke="none"/>
+  </g>
+
+  <!-- Small broken link / key symbol below center (power of choice) -->
+  <g transform="translate(240, 566)" stroke="#FAF7F2" stroke-width="1.8" fill="none">
+    <circle cx="0" cy="-14" r="10" stroke="#D4A657"/>
+    <line x1="0" y1="-4" x2="0" y2="24" stroke="#D4A657"/>
+    <line x1="0" y1="12" x2="10" y2="12" stroke="#D4A657"/>
+    <line x1="0" y1="20" x2="8" y2="20" stroke="#D4A657"/>
+  </g>
+</svg>

@@ -103,17 +103,24 @@ function computeDisplayLongitudes(planets, minGapDeg = 12.5) {
   return out;
 }
 
-export function renderNatalWheel(container, natalChart, callbacks = {}) {
+export function renderNatalWheel(container, natalChart, callbacks = {}, options = {}) {
   container.innerHTML = "";
 
-  const size = 540;
+  const transitPlanets = Array.isArray(options?.transitPlanets)
+    ? options.transitPlanets.filter((p) => p && p.name !== "Nodo Norte")
+    : [];
+  const isBiWheel = transitPlanets.length > 0;
+
+  const size = isBiWheel ? 620 : 540;
   const cx = size / 2;
   const cy = size / 2;
-  const rOuter = 246;
-  const rSignInner = 204;
-  const rHouseInner = 172;
-  const rPlanetRing = 148;
-  const rAspectRing = 114;
+  const rTransitOuter = isBiWheel ? 286 : 0;
+  const rTransitRing = isBiWheel ? 264 : 0;
+  const rOuter = isBiWheel ? 236 : 246;
+  const rSignInner = isBiWheel ? 198 : 204;
+  const rHouseInner = isBiWheel ? 168 : 172;
+  const rPlanetRing = isBiWheel ? 144 : 148;
+  const rAspectRing = isBiWheel ? 108 : 114;
 
   const hasAsc = Boolean(natalChart.angles && natalChart.angles.ascendant);
   const refLon = hasAsc ? natalChart.angles.ascendant.longitude : 0;
@@ -121,16 +128,36 @@ export function renderNatalWheel(container, natalChart, callbacks = {}) {
   const svg = el("svg", {
     viewBox: `0 0 ${size} ${size}`,
     role: "img",
-    "aria-label": `Rueda de carta natal para ${natalChart.meta.city}, ${natalChart.meta.date}`,
+    "aria-label": isBiWheel
+      ? `Rueda Bi-Wheel: carta natal de ${natalChart.meta.city} (${natalChart.meta.date}) con tránsitos de hoy superpuestos`
+      : `Rueda de carta natal para ${natalChart.meta.city}, ${natalChart.meta.date}`,
   });
 
   svg.appendChild(
     el(
       "title",
       {},
-      `Carta natal tropical — Sol en ${natalChart.big_three.sun.title}, Luna en ${natalChart.big_three.moon.title}`
+      isBiWheel
+        ? `Carta natal tropical Bi-Wheel con tránsitos de hoy — ${natalChart.big_three.sun.title}, ${natalChart.big_three.moon.title}`
+        : `Carta natal tropical — Sol en ${natalChart.big_three.sun.title}, Luna en ${natalChart.big_three.moon.title}`
     )
   );
+
+  // Outer Bi-Wheel transit track (when active)
+  if (isBiWheel) {
+    svg.appendChild(
+      el("circle", {
+        cx,
+        cy,
+        r: rTransitOuter,
+        fill: "var(--accent-sage-soft)",
+        "fill-opacity": 0.35,
+        stroke: "var(--accent-sage)",
+        "stroke-width": 1.2,
+        "stroke-dasharray": "4 4",
+      })
+    );
+  }
 
   // Subtle backdrop circle
   svg.appendChild(
@@ -186,7 +213,7 @@ export function renderNatalWheel(container, natalChart, callbacks = {}) {
           y: glyphPt.y.toFixed(1),
           "text-anchor": "middle",
           "dominant-baseline": "central",
-          "font-size": 18,
+          "font-size": isBiWheel ? 16.5 : 18,
           "font-family": '"DejaVu Sans", "Segoe UI Symbol", "Apple Symbols", serif',
           fill: "var(--ink-primary)",
           "aria-hidden": "true",
@@ -276,6 +303,7 @@ export function renderNatalWheel(container, natalChart, callbacks = {}) {
       { label: "MC", lon: natalChart.angles.midheaven.longitude },
       { label: "IC", lon: natalChart.angles.imum_coeli.longitude },
     ];
+    const axisTagRadius = isBiWheel ? rTransitOuter + 13 : rOuter + 14;
     for (const ax of axisSpecs) {
       const a1 = lonToPoint(ax.lon, refLon, cx, cy, rOuter + 2);
       const a2 = lonToPoint(ax.lon, refLon, cx, cy, rAspectRing);
@@ -290,7 +318,7 @@ export function renderNatalWheel(container, natalChart, callbacks = {}) {
           "stroke-opacity": 0.75,
         })
       );
-      const tagPt = lonToPoint(ax.lon, refLon, cx, cy, rOuter + 14);
+      const tagPt = lonToPoint(ax.lon, refLon, cx, cy, axisTagRadius);
       svg.appendChild(
         el(
           "text",
@@ -355,7 +383,7 @@ export function renderNatalWheel(container, natalChart, callbacks = {}) {
   });
   svg.appendChild(aspectGroup);
 
-  // Planets with anti-collision spreading and exact radial tick
+  // Natal planets with anti-collision spreading and exact radial tick
   const displayLons = computeDisplayLongitudes(natalChart.planets);
   const planetGroup = el("g", { class: "wheel-planets" });
 
@@ -390,7 +418,7 @@ export function renderNatalWheel(container, natalChart, callbacks = {}) {
       class: "wheel-planet-node",
       tabindex: "0",
       role: "button",
-      "aria-label": `${planet.name} en ${planet.formatted}${planet.retrograde ? ", retrógrado" : ""}`,
+      "aria-label": `${planet.name} natal en ${planet.formatted}${planet.retrograde ? ", retrógrado" : ""}`,
       "data-planet-name": planet.name,
     });
 
@@ -456,5 +484,111 @@ export function renderNatalWheel(container, natalChart, callbacks = {}) {
   });
 
   svg.appendChild(planetGroup);
+
+  // Outer Bi-Wheel Transit Planets (Today's Sky)
+  if (isBiWheel) {
+    const transitDisplayLons = computeDisplayLongitudes(transitPlanets, 12.0);
+    const transitGroup = el("g", { class: "wheel-transits" });
+
+    transitPlanets.forEach((tp, idx) => {
+      const dispLon = transitDisplayLons.get(idx) ?? tp.longitude;
+      const tickBase = lonToPoint(tp.longitude, refLon, cx, cy, rOuter);
+      const tickTip = lonToPoint(tp.longitude, refLon, cx, cy, rOuter + 6);
+      const nodePt = lonToPoint(dispLon, refLon, cx, cy, rTransitRing);
+
+      transitGroup.appendChild(
+        el("line", {
+          x1: tickBase.x.toFixed(1),
+          y1: tickBase.y.toFixed(1),
+          x2: nodePt.x.toFixed(1),
+          y2: nodePt.y.toFixed(1),
+          stroke: "var(--accent-sage)",
+          "stroke-width": 0.9,
+          "stroke-opacity": 0.6,
+          "stroke-dasharray": "2 2",
+        })
+      );
+      transitGroup.appendChild(
+        el("circle", {
+          cx: tickTip.x.toFixed(1),
+          cy: tickTip.y.toFixed(1),
+          r: 2.3,
+          fill: "var(--accent-sage)",
+        })
+      );
+
+      const tg = el("g", {
+        class: "wheel-planet-node wheel-transit-node",
+        tabindex: "0",
+        role: "button",
+        "aria-label": `${tp.name} en tránsito hoy en ${tp.formatted}${tp.retrograde ? ", retrógrado" : ""}`,
+        "data-transit-planet": tp.name,
+      });
+
+      tg.appendChild(
+        el("circle", {
+          cx: nodePt.x.toFixed(1),
+          cy: nodePt.y.toFixed(1),
+          r: 12.5,
+          fill: "var(--bg-surface)",
+          stroke: "var(--accent-sage)",
+          "stroke-width": 1.6,
+          "stroke-dasharray": "3 2",
+          class: "planet-dot",
+        })
+      );
+
+      tg.appendChild(
+        el(
+          "text",
+          {
+            x: nodePt.x.toFixed(1),
+            y: nodePt.y.toFixed(1),
+            "text-anchor": "middle",
+            "dominant-baseline": "central",
+            "font-size": 12.5,
+            fill: "var(--accent-sage)",
+            "aria-hidden": "true",
+          },
+          tp.glyph
+        )
+      );
+
+      // Tiny 'T' (or 'T℞') tag
+      tg.appendChild(
+        el(
+          "text",
+          {
+            x: (nodePt.x + 10.5).toFixed(1),
+            y: (nodePt.y - 9).toFixed(1),
+            "font-size": 7.5,
+            "font-weight": "700",
+            "font-family": "var(--font-mono)",
+            fill: tp.retrograde ? "var(--accent-terracotta)" : "var(--accent-slate)",
+            "aria-hidden": "true",
+          },
+          tp.retrograde ? "T℞" : "T"
+        )
+      );
+
+      const selectTransit = () => {
+        svg.querySelectorAll(".is-selected").forEach((n) => n.classList.remove("is-selected"));
+        tg.classList.add("is-selected");
+        callbacks.onSelectTransitPlanet?.(tp);
+      };
+      tg.addEventListener("click", selectTransit);
+      tg.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectTransit();
+        }
+      });
+
+      transitGroup.appendChild(tg);
+    });
+
+    svg.appendChild(transitGroup);
+  }
+
   container.appendChild(svg);
 }

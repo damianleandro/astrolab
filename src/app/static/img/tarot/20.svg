@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 720" width="480" height="720" role="img" aria-label="Arcano XX — El Juicio">
+  <defs>
+    <linearGradient id="sky20" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#244B6E" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#E7EEF3"/>
+    </linearGradient>
+    <linearGradient id="brass20" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DFB668"/>
+      <stop offset="100%" stop-color="#8B5A1F"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="720" fill="url(#sky20)"/>
+  <rect x="18" y="18" width="444" height="684" rx="14" fill="none" stroke="#1B2432" stroke-width="2.2"/>
+  <rect x="28" y="28" width="424" height="664" rx="10" fill="none" stroke="#946326" stroke-width="1.2"/>
+  <rect x="38" y="38" width="404" height="644" rx="6" fill="none" stroke="#1B2432" stroke-width="0.9" stroke-opacity="0.45"/>
+
+  <!-- Celestial Clouds & Radiant Dawn Arc at top -->
+  <g stroke="#244B6E" stroke-width="1.5" fill="#FAF7F2">
+    <path d="M56,192 C72,158 118,158 136,184 C162,154 212,156 240,180 C268,156 318,154 344,184 C362,158 408,158 424,192" fill="#FAF7F2" fill-opacity="0.9"/>
+  </g>
+
+  <!-- Wide Engraving Wings of Awakening -->
+  <g fill="#A54632" fill-opacity="0.22" stroke="#1B2432" stroke-width="1.7">
+    <path d="M228,152 C178,94 106,82 74,132 C108,144 136,154 166,158 C120,174 96,198 106,226 C148,216 186,200 226,174 Z"/>
+    <path d="M252,152 C302,94 374,82 406,132 C372,144 344,154 314,158 C360,174 384,198 374,226 C332,216 294,200 254,174 Z"/>
+  </g>
+
+  <!-- Solar Halo & Golden Clarion Trumpet (the inner calling) -->
+  <circle cx="240" cy="142" r="40" fill="#D4A657" fill-opacity="0.26" stroke="#946326" stroke-width="1.6"/>
+  <g stroke="#1B2432" stroke-width="2">
+    <polygon points="234,140 246,140 256,318 224,318" fill="url(#brass20)"/>
+    <path d="M204,318 Q240,356 276,318 Z" fill="url(#brass20)"/>
+    <ellipse cx="240" cy="318" rx="36" ry="9" fill="#FAF7F2"/>
+  </g>
+
+  <!-- Banner with Equal-Armed Cross of Balance hanging from Trumpet -->
+  <g stroke="#1B2432" stroke-width="1.6">
+    <rect x="266" y="218" width="96" height="84" rx="2" fill="#FAF7F2"/>
+    <line x1="250" y1="218" x2="362" y2="218" stroke="#946326" stroke-width="3"/>
+    <!-- Terracotta cross -->
+    <rect x="307" y="232" width="14" height="56" fill="#A54632" stroke="none"/>
+    <rect x="286" y="253" width="56" height="14" fill="#A54632" stroke="none"/>
+  </g>
+
+  <!-- Sound Waves / Resonance Rays descending from the trumpet -->
+  <g fill="none" stroke="#946326" stroke-width="1.5" stroke-dasharray="5 4">
+    <path d="M208,358 Q240,378 272,358"/>
+    <path d="M180,388 Q240,418 300,388"/>
+    <path d="M148,422 Q240,462 332,422"/>
+  </g>
+
+  <!-- Distant Mountains & Sea of Renewal -->
+  <path d="M38,496 L112,442 L182,482 L240,446 L304,484 L374,442 L442,496 L442,682 L38,682 Z" fill="#244B6E" fill-opacity="0.14" stroke="#1B2432" stroke-width="1.4"/>
+  <path d="M38,538 Q140,524 240,538 T442,538 L442,682 L38,682 Z" fill="#244B6E" fill-opacity="0.22" stroke="#244B6E" stroke-width="1.4"/>
+
+  <!-- Three Stylized Rising Figures / Phoenix-like Silhouettes with Open Arms greeting the call -->
+  <g stroke="#1B2432" stroke-width="1.8" fill="#FAF7F2" stroke-linecap="round">
+    <!-- Center open vessel / rebirth -->
+    <rect x="196" y="618" width="88" height="32" rx="4" fill="#1B2432" fill-opacity="0.18"/>
+    <circle cx="240" cy="544" r="14"/>
+    <path d="M240,558 L240,616 M240,572 L208,536 M240,572 L272,536" fill="none" stroke-width="2.4"/>
+
+    <!-- Left rising figure -->
+    <rect x="86" y="624" width="76" height="28" rx="4" fill="#1B2432" fill-opacity="0.16"/>
+    <circle cx="124" cy="560" r="12"/>
+    <path d="M124,572 L124,622 M124,584 L98,554 M124,584 L150,554" fill="none" stroke-width="2.2"/>
+
+    <!-- Right rising figure -->
+    <rect x="318" y="624" width="76" height="28" rx="4" fill="#1B2432" fill-opacity="0.16"/>
+    <circle cx="356" cy="560" r="12"/>
+    <path d="M356,572 L356,622 M356,584 L330,554 M356,584 L382,554" fill="none" stroke-width="2.2"/>
+  </g>
+</svg>

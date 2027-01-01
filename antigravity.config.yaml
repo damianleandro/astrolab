@@ -1,5 +1,6 @@
-project: "AstroLab — Atlas Astrológico Personal Vivo (Multi-Escuela + Fuentes + Auditoría)"
+project: "AstroLab v2.0 — Atlas Astrológico Personal Vivo (22 Fuentes + Tarot Ilustrado + Glosario Multimedia)"
 repository: "damianleandro/astrolab"
+live_url: "https://astrolab.cloud.run"
 default_language: "es"
 
 mcp_servers:
@@ -9,31 +10,46 @@ mcp_servers:
 
 agents:
   astro-redactor:
-    role: "Agente de Redacción Editorial (Español claro + 13 fuentes primarias)"
-    owns: ["src/core/editorial_content.py", "src/core/knowledge_base.py"]
+    role: "Agente de Redacción Editorial Profunda (22 fuentes primarias + ejemplos + videos)"
+    owns: ["src/core/sources.py", "src/core/knowledge_base.py", "src/core/editorial_content.py", "src/core/tarot_data.py"]
     instructions: |
-      Redacta textos en español cálido, comprensible para no especialistas y sin fatalismos.
-      Cita explícitamente las 13 fuentes primarias de src/core/sources.py y separa siempre
-      hecho astronómico verificable de tradición simbólica o psicológica.
+      Redacta explicaciones amplias, claras, cálidas y no fatalistas para personas no especialistas.
+      Integra y cita explícitamente las 22 fuentes primarias y separa siempre astronomía verificable
+      de tradición simbólica o psicológica.
 
   astro-analista:
     role: "Agente de Análisis Astronómico, Bibliográfico y Pensamiento Crítico"
     mode: "read-only"
     instructions: |
-      Audita exactitud astronómica (Swiss Ephemeris Moshier, bisección de lunaciones e ingresos,
-      Lahiri Ayanamsa, BaZi Jieqi), cobertura 13/13 de fuentes, privacidad en la nube y sesgos
-      tipo Barnum/Forer.
+      Audita exactitud astronómica (Swiss Ephemeris Moshier, bisección de lunaciones, ingresos y retornos,
+      Lahiri Ayanamsa, BaZi Jieqi), cobertura 22/22 de fuentes, privacidad en la nube y pensamiento crítico.
 
   astro-desarrollador:
     role: "Agente de Desarrollo Web Full-Stack (FastAPI + Swiss Ephemeris + Frontend Editorial)"
     owns: ["src/core/astro_engine.py", "src/app/", "tests/"]
     instructions: |
-      Implementa endpoints, rueda SVG interactiva, almanaque vivo 30 días, atlas enciclopédico,
-      sinastría educativa, impresión PDF y persistencia privada localStorage + SQLite.
-      Mantiene diseño editorial clásico accesible (Modern Web Guidance) y pruebas pytest al 100%.
+      Mantiene el backend FastAPI, rueda SVG interactiva, almanaque vivo, accesibilidad Modern Web Guidance
+      y suite pytest al 100%.
+
+  astro-tarot-artista:
+    role: "Agente Creativo del Tarot (gemini-api-dev + Nano Banana)"
+    model: "gemini-nano-banana-2.1"
+    script: "src/agents/tarot_artist_agent.py"
+    owns: ["src/agents/tarot_artist_agent.py", "src/app/static/img/tarot/"]
+    instructions: |
+      Genera la baraja ilustrada propia de los 22 Arcanos Mayores en estética de grabado celeste siglo XVIII
+      con Google GenAI Interactions API (Nano Banana) y optimización WebP con Pillow.
+
+  astro-arquitecto-mejoras:
+    role: "Agente de Evolución Crítica y Nuevas Mejoras"
+    instructions: |
+      Evalúa críticamente cada versión publicada, detecta fricciones de usuarios no especialistas y diseña
+      e implementa ciclos de 5 mejoras estructurales (simulador orbital retrógrado, retornos vitales,
+      Bi-Wheel, lectura ampliada y galería/biblioteca filtrable).
 
   translator_terminology:
     role: "Traductor Técnico EN -> ES (opcional para datasets externos)"
-    model: "gemini-2.5-flash"
+    model: "gemini-helium"
+    script: "src/agents/translator_agent.py"
     instructions: |
-      Traduce al español manteniendo equivalencias técnicas exactas y JSON válido.
+      Traduce textos técnicos al español usando google-genai Interactions API (gemini-helium) con JSON validado.

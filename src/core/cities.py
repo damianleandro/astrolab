@@ -124,8 +124,119 @@ def search_cities(query: str = "", limit: int = 15) -> list[dict]:
 
 def find_city(name: str) -> dict | None:
     """Exact or close lookup of a city by 'City' or 'City, Country'."""
-    target = _normalize(name.split(",")[0])
-    for city in CITIES:
-        if _normalize(city["name"]) == target:
-            return city
+    raw = (name or "").strip()
+    if not raw:
+        return None
+    parts = [p.strip() for p in raw.split(",") if p.strip()]
+    target = _normalize(parts[0])
+    country_hint = _normalize(parts[1]) if len(parts) > 1 else ""
+
+    exact_matches = [c for c in CITIES if _normalize(c["name"]) == target]
+    if exact_matches:
+        if country_hint:
+            for c in exact_matches:
+                if country_hint in _normalize(c["country"]):
+                    return c
+        return exact_matches[0]
+
+    # Also match disambiguated entries like "Córdoba (Argentina)" when given "Córdoba, Argentina"
+    if country_hint:
+        for city in CITIES:
+            base_name = _normalize(city["name"].split("(")[0])
+            if base_name == target and country_hint in _normalize(city["country"]):
+                return city
     return None
+
+
+def geocode_city(query: str) -> dict | None:
+    """Resolve any city in the world to coordinates + IANA timezone.
+
+    1. Checks the fast built-in 80-city catalog (`find_city`).
+    2. Falls back to the free, keyless Open-Meteo Geocoding API via stdlib `urllib.request`
+       (4s timeout, no extra dependencies). Returns None cleanly if not found or offline.
+    """
+    import json
+    import urllib.parse
+    import urllib.request
+
+    cleaned = (query or "").strip()
+    if len(cleaned) < 2:
+        return None
+
+    local = find_city(cleaned)
+    if local:
+        return {
+            "name": local["name"],
+            "country": local["country"],
+            "display_name": f"{local['name']}, {local['country']}",
+            "lat": round(float(local["lat"]), 4),
+            "lon": round(float(local["lon"]), 4),
+            "tz": local["tz"],
+            "timezone": local["tz"],
+            "source": "catalogo_local",
+        }
+
+    parts = [p.strip() for p in cleaned.split(",") if p.strip()]
+    city_part = parts[0]
+    country_hint = _normalize(parts[-1]) if len(parts) > 1 else ""
+    count = 5 if country_hint else 1
+
+    params = urllib.parse.urlencode(
+        {
+            "name": city_part,
+            "count": count,
+            "language": "es",
+            "format": "json",
+        }
+    )
+    url = f"https://geocoding-api.open-meteo.com/v1/search?{params}"
+    req = urllib.request.Request(url, headers={"User-Agent": "AstroLab-Open/2.0"})
+
+    try:
+        with urllib.request.urlopen(req, timeout=4.0) as resp:
+            if resp.status != 200:
+                return None
+            payload = json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+
+    results = payload.get("results") or []
+    if not results:
+        return None
+
+    chosen = results[0]
+    if country_hint:
+        for cand in results:
+            cand_country = _normalize(str(cand.get("country", "")))
+            cand_admin = _normalize(str(cand.get("admin1", "")))
+            if country_hint in cand_country or country_hint in cand_admin:
+                chosen = cand
+                break
+
+    lat = chosen.get("latitude")
+    lon = chosen.get("longitude")
+    tz = chosen.get("timezone")
+    name = str(chosen.get("name") or city_part).strip()
+    country = str(chosen.get("country") or "").strip()
+    admin1 = str(chosen.get("admin1") or "").strip()
+
+    if lat is None or lon is None or not tz:
+        return None
+
+    display_parts = [name]
+    if admin1 and _normalize(admin1) != _normalize(name):
+        display_parts.append(admin1)
+    if country:
+        display_parts.append(country)
+
+    return {
+        "name": name,
+        "country": country,
+        "admin1": admin1,
+        "display_name": ", ".join(display_parts),
+        "lat": round(float(lat), 4),
+        "lon": round(float(lon), 4),
+        "tz": str(tz),
+        "timezone": str(tz),
+        "source": "open-meteo",
+    }

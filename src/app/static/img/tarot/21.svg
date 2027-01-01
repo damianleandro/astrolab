@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 720" width="480" height="720" role="img" aria-label="Arcano XXI — El Mundo">
+  <defs>
+    <radialGradient id="bg21" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#FFFDF8"/>
+      <stop offset="100%" stop-color="#EFE6D6"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="720" fill="url(#bg21)"/>
+  <rect x="18" y="18" width="444" height="684" rx="14" fill="none" stroke="#1B2432" stroke-width="2.2"/>
+  <rect x="28" y="28" width="424" height="664" rx="10" fill="none" stroke="#946326" stroke-width="1.2"/>
+  <rect x="38" y="38" width="404" height="644" rx="6" fill="none" stroke="#1B2432" stroke-width="0.9" stroke-opacity="0.45"/>
+
+  <!-- Four Fixed Signs / Four Elements Medallions in the Four Corners -->
+  <!-- Top-Left: Air / Aquarius (waves & star) -->
+  <g transform="translate(96, 108)" stroke="#1B2432" stroke-width="1.5">
+    <circle cx="0" cy="0" r="36" fill="#244B6E" fill-opacity="0.14"/>
+    <circle cx="0" cy="0" r="28" fill="none" stroke="#244B6E" stroke-dasharray="3 3"/>
+    <path d="M-16,-6 Q-8,-14 0,-6 T16,-6 M-16,6 Q-8,-2 0,6 T16,6" fill="none" stroke="#244B6E" stroke-width="2.2"/>
+  </g>
+  <!-- Top-Right: Water / Eagle-Scorpio (soaring wings) -->
+  <g transform="translate(384, 108)" stroke="#1B2432" stroke-width="1.5">
+    <circle cx="0" cy="0" r="36" fill="#244B6E" fill-opacity="0.18"/>
+    <circle cx="0" cy="0" r="28" fill="none" stroke="#946326" stroke-dasharray="3 3"/>
+    <path d="M-18,4 Q-8,-14 0,-2 Q8,-14 18,4 Q8,0 0,12 Q-8,0 -18,4 Z" fill="#244B6E" stroke="none"/>
+  </g>
+  <!-- Bottom-Left: Earth / Bull-Taurus (horned solar emblem) -->
+  <g transform="translate(96, 612)" stroke="#1B2432" stroke-width="1.5">
+    <circle cx="0" cy="0" r="36" fill="#2B624F" fill-opacity="0.16"/>
+    <circle cx="0" cy="0" r="28" fill="none" stroke="#2B624F" stroke-dasharray="3 3"/>
+    <circle cx="0" cy="6" r="10" fill="none" stroke="#2B624F" stroke-width="2.2"/>
+    <path d="M-13,-10 A13,13 0 0,0 13,-10" fill="none" stroke="#2B624F" stroke-width="2.2"/>
+  </g>
+  <!-- Bottom-Right: Fire / Lion-Leo (solar flame) -->
+  <g transform="translate(384, 612)" stroke="#1B2432" stroke-width="1.5">
+    <circle cx="0" cy="0" r="36" fill="#A54632" fill-opacity="0.16"/>
+    <circle cx="0" cy="0" r="28" fill="none" stroke="#A54632" stroke-dasharray="3 3"/>
+    <polygon points="0,-16 14,12 -14,12" fill="none" stroke="#A54632" stroke-width="2.2"/>
+    <circle cx="0" cy="3" r="4" fill="#A54632" stroke="none"/>
+  </g>
+
+  <!-- Celestial Armillary Rings behind the Laurel Wreath -->
+  <g fill="none" stroke="#946326" stroke-opacity="0.38" stroke-width="1.2">
+    <circle cx="240" cy="360" r="182"/>
+    <ellipse cx="240" cy="360" rx="182" ry="62" transform="rotate(-24 240 360)"/>
+    <ellipse cx="240" cy="360" rx="182" ry="62" transform="rotate(24 240 360)"/>
+  </g>
+
+  <!-- Great Oval Laurel Wreath of Wholeness -->
+  <g stroke="#1B2432" stroke-width="1.8">
+    <ellipse cx="240" cy="360" rx="134" ry="206" fill="none" stroke="#2B624F" stroke-width="20" stroke-opacity="0.24"/>
+    <ellipse cx="240" cy="360" rx="144" ry="216" fill="none" stroke="#2B624F" stroke-width="2.4" stroke-dasharray="14 6"/>
+    <ellipse cx="240" cy="360" rx="124" ry="196" fill="#FAF7F2" fill-opacity="0.72" stroke="#946326" stroke-width="2"/>
+  </g>
+
+  <!-- Top & Bottom Terracotta Infinity Ribbons (lemniscate bindings of the wreath) -->
+  <g stroke="#1B2432" stroke-width="1.6" fill="#A54632">
+    <!-- Top ribbon -->
+    <path d="M240,154 C216,132 194,142 206,158 C216,170 232,162 240,154 C248,162 264,170 274,158 C286,142 264,132 240,154 Z"/>
+    <!-- Bottom ribbon -->
+    <path d="M240,566 C216,544 194,554 206,570 C216,582 232,574 240,566 C248,574 264,582 274,570 C286,554 264,544 240,566 Z"/>
+  </g>
+
+  <!-- Central Harmonious Globe / Dancing Axis holding Twin Wands of Synthesis -->
+  <g transform="translate(240, 360)">
+    <!-- Radiant inner aura -->
+    <circle cx="0" cy="0" r="90" fill="#D4A657" fill-opacity="0.16" stroke="#946326" stroke-width="1.2" stroke-dasharray="4 4"/>
+    <!-- Flowing sash -->
+    <path d="M-74,-34 C-34,-70 46,-26 76,22 C44,72 -42,46 -74,-34 Z" fill="#244B6E" fill-opacity="0.18" stroke="#244B6E" stroke-width="1.8"/>
+    <!-- Twin balanced golden wands -->
+    <line x1="-82" y1="-64" x2="-48" y2="-30" stroke="#946326" stroke-width="4.5" stroke-linecap="round"/>
+    <line x1="82" y1="-64" x2="48" y2="-30" stroke="#946326" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="-84" cy="-66" r="5" fill="#D4A657" stroke="#1B2432" stroke-width="1.2"/>
+    <circle cx="84" cy="-66" r="5" fill="#D4A657" stroke="#1B2432" stroke-width="1.2"/>
+    <!-- Central Celestial Sphere (World harmony) -->
+    <circle cx="0" cy="0" r="48" fill="#FAF7F2" stroke="#1B2432" stroke-width="2"/>
+    <ellipse cx="0" cy="0" rx="48" ry="18" fill="none" stroke="#946326" stroke-width="1.3"/>
+    <ellipse cx="0" cy="0" rx="18" ry="48" fill="none" stroke="#244B6E" stroke-width="1.3"/>
+    <line x1="0" y1="-48" x2="0" y2="48" stroke="#1B2432" stroke-width="1"/>
+    <line x1="-48" y1="0" x2="48" y2="0" stroke="#1B2432" stroke-width="1"/>
+    <!-- Star at the exact center -->
+    <path d="M0,-14 L4,-4 L14,0 L4,4 L0,14 L-4,4 L-14,0 L-4,-4 Z" fill="#A54632"/>
+  </g>
+</svg>

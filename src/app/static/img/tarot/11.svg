@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 720" width="480" height="720" role="img" aria-label="Arcano XI — La Justicia">
+  <defs>
+    <radialGradient id="bg11" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="100%" stop-color="#F2EAE0"/>
+    </radialGradient>
+    <linearGradient id="brass11" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B98744"/>
+      <stop offset="50%" stop-color="#946326"/>
+      <stop offset="100%" stop-color="#6E4718"/>
+    </linearGradient>
+    <pattern id="hatch11" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#1B2432" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="480" height="720" fill="url(#bg11)"/>
+  <rect x="18" y="18" width="444" height="684" rx="14" fill="none" stroke="#1B2432" stroke-width="2.2"/>
+  <rect x="28" y="28" width="424" height="664" rx="10" fill="none" stroke="#946326" stroke-width="1.2"/>
+  <rect x="38" y="38" width="404" height="644" rx="6" fill="url(#hatch11)" stroke="#1B2432" stroke-width="0.9" stroke-opacity="0.45"/>
+
+  <!-- Corner astronomical ornaments -->
+  <g stroke="#946326" fill="none" stroke-width="1.3">
+    <circle cx="48" cy="48" r="10"/><circle cx="48" cy="48" r="3" fill="#946326"/>
+    <circle cx="432" cy="48" r="10"/><circle cx="432" cy="48" r="3" fill="#946326"/>
+    <circle cx="48" cy="672" r="10"/><circle cx="48" cy="672" r="3" fill="#946326"/>
+    <circle cx="432" cy="672" r="10"/><circle cx="432" cy="672" r="3" fill="#946326"/>
+  </g>
+
+  <!-- Symmetrical classical pillars -->
+  <g stroke="#1B2432" stroke-width="1.8" fill="#FAF7F2">
+    <rect x="68" y="110" width="34" height="500" rx="2"/>
+    <rect x="378" y="110" width="34" height="500" rx="2"/>
+    <rect x="60" y="96" width="50" height="16" rx="2" fill="#946326" fill-opacity="0.22"/>
+    <rect x="370" y="96" width="50" height="16" rx="2" fill="#946326" fill-opacity="0.22"/>
+    <rect x="60" y="608" width="50" height="16" rx="2" fill="#946326" fill-opacity="0.22"/>
+    <rect x="370" y="608" width="50" height="16" rx="2" fill="#946326" fill-opacity="0.22"/>
+    <!-- Fluting lines -->
+    <line x1="79" y1="116" x2="79" y2="604" stroke-opacity="0.4" stroke-width="1"/>
+    <line x1="91" y1="116" x2="91" y2="604" stroke-opacity="0.4" stroke-width="1"/>
+    <line x1="389" y1="116" x2="389" y2="604" stroke-opacity="0.4" stroke-width="1"/>
+    <line x1="401" y1="116" x2="401" y2="604" stroke-opacity="0.4" stroke-width="1"/>
+  </g>
+
+  <!-- Crimson/terracotta drapery veil between pillars -->
+  <path d="M102,135 Q240,170 378,135 L378,565 Q240,545 102,565 Z" fill="#A54632" fill-opacity="0.11" stroke="#A54632" stroke-width="1.2" stroke-dasharray="4 4"/>
+
+  <!-- Celestial equilibrium halo -->
+  <g stroke="#244B6E" fill="none" stroke-opacity="0.5">
+    <circle cx="240" cy="280" r="115" stroke-width="1.1"/>
+    <circle cx="240" cy="280" r="92" stroke-width="0.9" stroke-dasharray="3 5"/>
+    <line x1="125" y1="280" x2="355" y2="280" stroke-width="0.9" stroke-opacity="0.35"/>
+  </g>
+
+  <!-- Radiant crown at top -->
+  <g transform="translate(240, 128)" stroke="#1B2432" stroke-width="1.6" fill="url(#brass11)">
+    <path d="M-42,16 L-34,-8 L-16,4 L0,-18 L16,4 L34,-8 L42,16 Z"/>
+    <rect x="-44" y="14" width="88" height="10" rx="2" fill="#244B6E"/>
+    <circle cx="0" cy="-22" r="4.5" fill="#A54632"/>
+  </g>
+
+  <!-- Upright double-edged sword of truth (central axis) -->
+  <g stroke="#1B2432" stroke-width="2">
+    <polygon points="240,162 252,195 250,475 240,486 230,475 228,195" fill="#FAF7F2"/>
+    <line x1="240" y1="166" x2="240" y2="480" stroke="#244B6E" stroke-width="1.4"/>
+    <!-- Crossguard -->
+    <path d="M188,476 Q240,492 292,476 L286,492 Q240,504 194,492 Z" fill="url(#brass11)"/>
+    <!-- Grip & Pommel -->
+    <rect x="232" y="494" width="16" height="62" rx="4" fill="#244B6E"/>
+    <line x1="232" y1="510" x2="248" y2="510" stroke="#FAF7F2" stroke-width="1.1"/>
+    <line x1="232" y1="526" x2="248" y2="526" stroke="#FAF7F2" stroke-width="1.1"/>
+    <line x1="232" y1="542" x2="248" y2="542" stroke="#FAF7F2" stroke-width="1.1"/>
+    <circle cx="240" cy="570" r="14" fill="url(#brass11)"/>
+    <circle cx="240" cy="570" r="5" fill="#FAF7F2"/>
+  </g>
+
+  <!-- Symmetrical Balanced Scales -->
+  <g stroke="#1B2432" stroke-width="1.8">
+    <!-- Beam -->
+    <path d="M118,280 L362,280" stroke="url(#brass11)" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="240" cy="280" r="11" fill="#A54632" stroke="#1B2432" stroke-width="1.8"/>
+    <circle cx="240" cy="280" r="4" fill="#FAF7F2"/>
+    <circle cx="122" cy="280" r="5" fill="url(#brass11)"/>
+    <circle cx="358" cy="280" r="5" fill="url(#brass11)"/>
+
+    <!-- Left pan chains & bowl -->
+    <line x1="122" y1="285" x2="88" y2="395" stroke="#946326" stroke-width="1.3"/>
+    <line x1="122" y1="285" x2="122" y2="395" stroke="#946326" stroke-width="1.3"/>
+    <line x1="122" y1="285" x2="156" y2="395" stroke="#946326" stroke-width="1.3"/>
+    <path d="M82,395 Q122,436 162,395 Z" fill="url(#brass11)"/>
+    <!-- Sun emblem on left pan -->
+    <circle cx="122" cy="382" r="11" fill="#FAF7F2" stroke="#A54632" stroke-width="1.5"/>
+    <circle cx="122" cy="382" r="4" fill="#A54632"/>
+
+    <!-- Right pan chains & bowl -->
+    <line x1="358" y1="285" x2="324" y2="395" stroke="#946326" stroke-width="1.3"/>
+    <line x1="358" y1="285" x2="358" y2="395" stroke="#946326" stroke-width="1.3"/>
+    <line x1="358" y1="285" x2="392" y2="395" stroke="#946326" stroke-width="1.3"/>
+    <path d="M318,395 Q358,436 398,395 Z" fill="url(#brass11)"/>
+    <!-- Feather / Crescent emblem on right pan -->
+    <path d="M362,371 A11,11 0 1,0 362,393 A8,8 0 1,1 362,371 Z" fill="#244B6E" stroke="none"/>
+  </g>
+
+  <!-- Bottom geometric equilibrium diamond -->
+  <g transform="translate(240, 628)" stroke="#946326" fill="none" stroke-width="1.4">
+    <polygon points="0,-18 28,0 0,18 -28,0" fill="#FAF7F2"/>
+    <circle cx="0" cy="0" r="5" fill="#946326"/>
+  </g>
+</svg>

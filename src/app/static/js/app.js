@@ -25,13 +25,25 @@ const RANDOM_CONTROL_STATEMENTS = [
 
 const state = {
   cities: [],
+  sourcesList: [],
   sourcesMap: new Map(),
+  sourceFilter: "all",
+  sourceQuery: "",
   currentData: null, // { carta_natal, escuelas, transitos_hoy }
+  lifeCyclesData: null,
+  biWheelEnabled: false,
+  extendedMode: true,
+  activeInspector: null, // { type: 'planet'|'aspect'|'transit', data }
   almanacData: null,
   atlasData: null,
   atlasTab: "signs",
   atlasQuery: "",
   glossaryLoaded: false,
+  glossaryEntries: [],
+  glossaryCategory: "all",
+  glossaryQuery: "",
+  tarotGallery: null,
+  tarotTab: "draw",
   profiles: [],
   journal: [],
 };
@@ -85,6 +97,31 @@ function renderSourceChips(sources = []) {
         .join("")}
     </div>
   `;
+}
+
+function dignityToGlossarySlug(status = "") {
+  const s = String(status).toLowerCase();
+  if (s.includes("peregrino")) return "peregrino";
+  if (s.includes("transpersonal") || s.includes("punto")) return "transpersonales";
+  return "dignidades";
+}
+
+function renderRetroPillButton(label = "℞ Retrógrado") {
+  return `<button type="button" class="retro-pill pill-link" data-glossary-slug="retrogrado" title="Ver explicación, simulador orbital y video en el Glosario">${escapeHtml(label)}</button>`;
+}
+
+function renderDignityPillButton(status) {
+  const slug = dignityToGlossarySlug(status);
+  return `<button type="button" class="dignity-pill pill-link" data-glossary-slug="${slug}" title="Ver explicación de ${escapeHtml(status)} en el Glosario">${escapeHtml(status)}</button>`;
+}
+
+function formatParagraphs(text = "") {
+  return String(text || "")
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => `<p>${escapeHtml(p)}</p>`)
+    .join("");
 }
 
 function showFormError(id, msg) {
@@ -287,8 +324,9 @@ function initTheme() {
 async function loadSourcesCatalog() {
   try {
     const { fuentes } = await api("/api/fuentes");
+    state.sourcesList = fuentes;
     fuentes.forEach((f) => state.sourcesMap.set(f.id, f));
-    renderSourcesLibrary(fuentes);
+    renderSourcesLibrary();
   } catch (err) {
     console.error("Error cargando fuentes:", err);
   }
@@ -339,9 +377,10 @@ const VIEW_TITLES = {
   atlas: "Atlas de Signos, Planetas, Casas y Aspectos | AstroLab Open",
   sinastria: "Sinastría Educativa | AstroLab Open",
   escuelas: "Otras Escuelas (Védica y BaZi) | AstroLab Open",
-  tarot: "Tarot Reflexivo | AstroLab Open",
+  tarot: "Tarot Reflexivo e Ilustrado | AstroLab Open",
+  glosario: "Glosario y Simulador Orbital | AstroLab Open",
   diario: "Diario y Auditoría Personal | AstroLab Open",
-  fuentes: "Glosario y Fuentes | AstroLab Open",
+  fuentes: "Biblioteca de 22 Fuentes | AstroLab Open",
 };
 
 function switchView(viewName) {
@@ -366,12 +405,45 @@ function switchView(viewName) {
   if (viewName === "atlas" && !state.atlasData) {
     loadAtlasCatalog();
   }
+  if (viewName === "tarot" && state.tarotTab === "gallery" && !state.tarotGallery) {
+    loadTarotGallery();
+  }
+  if (viewName === "glosario") {
+    if (!state.glossaryLoaded) {
+      loadGlossary();
+    }
+    setRetroSimulatorVisible(true);
+  } else {
+    setRetroSimulatorVisible(false);
+  }
   if (viewName === "diario") {
     renderJournalView();
   }
-  if (viewName === "fuentes" && !state.glossaryLoaded) {
-    loadGlossary();
+}
+
+async function jumpToGlossaryTerm(slug) {
+  if (!slug) return;
+  switchView("glosario");
+  state.glossaryCategory = "all";
+  state.glossaryQuery = "";
+  const searchEl = document.getElementById("glossary-search");
+  if (searchEl) searchEl.value = "";
+  if (!state.glossaryLoaded) {
+    await loadGlossary();
+  } else {
+    renderGlossaryEntries();
   }
+  requestAnimationFrame(() => {
+    const target = document.getElementById(`glossary-entry-${slug}`);
+    if (!target) return;
+    document.querySelectorAll(".glossary-item.is-highlighted").forEach((n) => n.classList.remove("is-highlighted"));
+    target.classList.add("is-highlighted");
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+    announce(`Mostrando definición de ${target.querySelector("h4")?.textContent || slug} en el Glosario.`);
+    setTimeout(() => target.classList.remove("is-highlighted"), 3600);
+  });
 }
 
 function initNavigation() {
@@ -402,6 +474,13 @@ function initNavigation() {
   });
 
   document.addEventListener("click", (e) => {
+    const glossaryTrigger = e.target.closest("[data-glossary-slug]");
+    if (glossaryTrigger) {
+      e.preventDefault();
+      e.stopPropagation();
+      jumpToGlossaryTerm(glossaryTrigger.dataset.glossarySlug);
+      return;
+    }
     const jump = e.target.closest("[data-view-link], [data-jump-view]");
     if (!jump) return;
     e.preventDefault();
@@ -412,18 +491,14 @@ function initNavigation() {
 }
 
 // =========================================================================
-// Cities & Private Profiles (localStorage primary)
+// Cities, Global Geocoding & Private Profiles (localStorage primary)
 // =========================================================================
 async function loadCities() {
   try {
     const { ciudades } = await api("/api/ciudades?limit=80");
     state.cities = ciudades;
-    const datalist = document.getElementById("cities-datalist");
-    datalist.innerHTML = ciudades
-      .map((c) => `<option value="${escapeHtml(c.name)}, ${escapeHtml(c.country)}"></option>`)
-      .join("");
   } catch (err) {
-    console.error("Error cargando ciudades:", err);
+    console.error("Error cargando catálogo rápido de ciudades:", err);
   }
 }
 
@@ -435,6 +510,58 @@ function syncCityCoordinates(cityId = "input-ciudad", latId = "input-lat", lonId
     document.getElementById(latId).value = matched.lat;
     document.getElementById(lonId).value = matched.lon;
     document.getElementById(tzId).value = matched.tz;
+  }
+}
+
+async function geocodeCityIntoInputs({ cityId, latId, lonId, tzId, statusId, btnId }) {
+  const cityEl = document.getElementById(cityId);
+  const statusEl = document.getElementById(statusId);
+  const btnEl = document.getElementById(btnId);
+  const query = cityEl?.value.trim() || "";
+  if (query.length < 2) {
+    if (statusEl) {
+      statusEl.textContent = "Escribe al menos 2 letras para buscar coordenadas.";
+      statusEl.classList.add("is-error");
+    }
+    cityEl?.focus();
+    return null;
+  }
+
+  const prevLabel = btnEl?.textContent || "Buscar coordenadas";
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = "Buscando…";
+  }
+  if (statusEl) {
+    statusEl.classList.remove("is-error");
+    statusEl.textContent = "Consultando coordenadas y zona horaria…";
+  }
+
+  try {
+    const res = await api(`/api/geocodificar?q=${encodeURIComponent(query)}`);
+    const c = res.ciudad || res;
+    cityEl.value = c.display_name || `${c.name}${c.country ? `, ${c.country}` : ""}`;
+    document.getElementById(latId).value = c.lat;
+    document.getElementById(lonId).value = c.lon;
+    document.getElementById(tzId).value = c.tz || c.timezone;
+    const srcLabel = c.source === "catalogo_local" ? "catálogo local" : "Open-Meteo global";
+    if (statusEl) {
+      statusEl.classList.remove("is-error");
+      statusEl.textContent = `✓ ${cityEl.value} (${c.lat}, ${c.lon} · ${c.tz || c.timezone}) vía ${srcLabel}`;
+    }
+    announce(`Coordenadas encontradas para ${cityEl.value}.`);
+    return c;
+  } catch (err) {
+    if (statusEl) {
+      statusEl.classList.add("is-error");
+      statusEl.textContent = err.message;
+    }
+    return null;
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = prevLabel;
+    }
   }
 }
 
@@ -543,7 +670,7 @@ async function calculateFromForm() {
   if (!payload.ciudad && (payload.lat === null || payload.lon === null || !payload.timezone)) {
     showFormError(
       "natal-form-error",
-      "Elige una ciudad del listado sugerido o indica latitud, longitud y zona horaria en «Ajustes manuales»."
+      "Escribe una ciudad (y pulsa «Buscar coordenadas») o indica latitud, longitud y zona horaria directamente."
     );
     document.getElementById("input-ciudad").focus();
     return;
@@ -559,9 +686,26 @@ async function calculateFromForm() {
       body: JSON.stringify(payload),
     });
     state.currentData = data;
+    // Reflect resolved coordinates back into the visible Coordenadas y zona horaria fields
+    const meta = data.carta_natal.meta;
+    if (meta) {
+      document.getElementById("input-lat").value = meta.lat;
+      document.getElementById("input-lon").value = meta.lon;
+      document.getElementById("input-tz").value = meta.timezone;
+    }
+
     renderFullChartExperience(data);
     renderSchoolsComparison(data);
     announce(`Carta natal calculada: ${data.carta_natal.big_three.sun.title}, ${data.carta_natal.big_three.moon.title}.`);
+
+    // Preload Life Cycles (Saturno, Júpiter, Nodos) automatically in parallel
+    preloadLifeCycles({
+      ...payload,
+      ciudad: meta.city,
+      lat: meta.lat,
+      lon: meta.lon,
+      timezone: meta.timezone,
+    });
   } catch (err) {
     showFormError("natal-form-error", err.message);
   } finally {
@@ -570,22 +714,60 @@ async function calculateFromForm() {
   }
 }
 
+async function preloadLifeCycles(payload) {
+  const wrap = document.getElementById("subpanel-ciclos");
+  if (wrap) {
+    wrap.innerHTML = `<p class="muted-note">Calculando fechas exactas de tus retornos de Saturno, Júpiter y Nodos Lunares…</p>`;
+  }
+  try {
+    const cycles = await api("/api/ciclos-vitales", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    state.lifeCyclesData = cycles;
+    renderSubpanelLifeCycles(cycles);
+  } catch (err) {
+    if (wrap) {
+      wrap.innerHTML = `<div class="alert-banner" role="alert">No se pudieron calcular los ciclos vitales: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+}
+
 async function saveCurrentProfile() {
   showFormError("natal-form-error", "");
   syncCityCoordinates();
-  const payload = readBirthFormPayload();
+  let payload = readBirthFormPayload();
   if (!payload.fecha) {
     showFormError("natal-form-error", "Introduce al menos tu fecha de nacimiento antes de guardar.");
     return;
   }
-  const matched = matchCityByInput(payload.ciudad);
-  const lat = payload.lat ?? matched?.lat ?? null;
-  const lon = payload.lon ?? matched?.lon ?? null;
-  const tz = payload.timezone || matched?.tz || null;
+
+  let matched = matchCityByInput(payload.ciudad);
+  let lat = payload.lat ?? matched?.lat ?? null;
+  let lon = payload.lon ?? matched?.lon ?? null;
+  let tz = payload.timezone || matched?.tz || null;
+
+  if ((lat === null || lon === null || !tz) && payload.ciudad.length >= 2) {
+    const geo = await geocodeCityIntoInputs({
+      cityId: "input-ciudad",
+      latId: "input-lat",
+      lonId: "input-lon",
+      tzId: "input-tz",
+      statusId: "ciudad-geocode-status",
+      btnId: "btn-geocode-ciudad",
+    });
+    if (geo) {
+      payload = readBirthFormPayload();
+      lat = payload.lat;
+      lon = payload.lon;
+      tz = payload.timezone;
+    }
+  }
+
   if (lat === null || lon === null || !tz) {
     showFormError(
       "natal-form-error",
-      "Antes de guardar el perfil, elige una ciudad del catálogo o completa latitud, longitud y zona horaria en «Ajustes manuales»."
+      "Antes de guardar el perfil, pulsa «Buscar coordenadas» o completa latitud, longitud y zona horaria."
     );
     return;
   }
@@ -744,6 +926,63 @@ async function copyChartSummaryMarkdown() {
   }
 }
 
+function renderBigThreeSection(natal) {
+  const b3 = natal.big_three;
+  const pillars = [
+    { key: "Sol", glyph: "☉", data: b3.sun },
+    { key: "Luna", glyph: "☽", data: b3.moon },
+    { key: "Ascendente", glyph: "↑", data: b3.ascendant },
+  ];
+  document.getElementById("big-three-grid").innerHTML = pillars
+    .map(
+      ({ key, glyph, data: p }) => `
+      <article class="pillar-card">
+        <span class="pillar-kicker">${glyph} ${escapeHtml(key)} · ${escapeHtml(p.subtitle)}</span>
+        <h3>${escapeHtml(p.title)}</h3>
+        <div class="pillar-pos">${escapeHtml(p.position)}${p.house ? ` · Casa ${p.house}` : ""}</div>
+        <p>${escapeHtml(p.reading)}</p>
+        ${
+          state.extendedMode && p.extended_meaning
+            ? `<div class="extended-box"><h4>Lectura ampliada (tradición y psicología)</h4><p>${escapeHtml(p.extended_meaning)}</p></div>`
+            : ""
+        }
+        <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(p.reflection)}</p>
+        ${renderSourceChips(p.sources)}
+      </article>
+    `
+    )
+    .join("");
+}
+
+function rerenderWheel() {
+  if (!state.currentData) return;
+  const natal = state.currentData.carta_natal;
+  const meta = natal.meta;
+  const wheelWrap = document.getElementById("chart-wheel-container");
+  const transitPlanets = state.biWheelEnabled
+    ? state.currentData.transitos_hoy?.sky_planets || state.almanacData?.sky_today?.planets || []
+    : [];
+
+  const legendDot = document.getElementById("legend-biwheel-dot");
+  if (legendDot) legendDot.hidden = !state.biWheelEnabled;
+
+  renderNatalWheel(
+    wheelWrap,
+    natal,
+    {
+      onSelectPlanet: (planet) => renderPlanetInspector(planet),
+      onSelectAspect: (aspect) => renderAspectInspector(aspect),
+      onSelectTransitPlanet: (tp) => renderTransitPlanetInspector(tp),
+    },
+    { transitPlanets }
+  );
+
+  const biNote = state.biWheelEnabled ? " · Anillo exterior (T): posiciones actuales del cielo hoy." : "";
+  document.getElementById("wheel-caption").textContent = meta.time_unknown
+    ? `Carta sin hora exacta (0° Aries a la izquierda): planetas y aspectos son precisos; Ascendente y casas se omiten por rigor.${biNote}`
+    : `Carta natal (${meta.house_system_label}) con Ascendente en ${natal.angles.ascendant.formatted} a la izquierda (horizonte este) y Medio Cielo en ${natal.angles.midheaven.formatted}.${biNote}`;
+}
+
 function renderFullChartExperience(data) {
   const natal = data.carta_natal;
   const resultsEl = document.getElementById("chart-results");
@@ -778,26 +1017,7 @@ function renderFullChartExperience(data) {
   }
 
   // 2. Big Three + Midheaven (MC)
-  const b3 = natal.big_three;
-  const pillars = [
-    { key: "Sol", glyph: "☉", data: b3.sun },
-    { key: "Luna", glyph: "☽", data: b3.moon },
-    { key: "Ascendente", glyph: "↑", data: b3.ascendant },
-  ];
-  document.getElementById("big-three-grid").innerHTML = pillars
-    .map(
-      ({ key, glyph, data: p }) => `
-      <article class="pillar-card">
-        <span class="pillar-kicker">${glyph} ${escapeHtml(key)} · ${escapeHtml(p.subtitle)}</span>
-        <h3>${escapeHtml(p.title)}</h3>
-        <div class="pillar-pos">${escapeHtml(p.position)}${p.house ? ` · Casa ${p.house}` : ""}</div>
-        <p>${escapeHtml(p.reading)}</p>
-        <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(p.reflection)}</p>
-        ${renderSourceChips(p.sources)}
-      </article>
-    `
-    )
-    .join("");
+  renderBigThreeSection(natal);
 
   const mcContainer = document.getElementById("midheaven-container");
   if (natal.angles && natal.angles.midheaven) {
@@ -818,16 +1038,8 @@ function renderFullChartExperience(data) {
     mcContainer.innerHTML = "";
   }
 
-  // 3. Interactive SVG Natal Wheel + Default Inspector (Sun)
-  const wheelWrap = document.getElementById("chart-wheel-container");
-  renderNatalWheel(wheelWrap, natal, {
-    onSelectPlanet: (planet) => renderPlanetInspector(planet),
-    onSelectAspect: (aspect) => renderAspectInspector(aspect),
-  });
-  document.getElementById("wheel-caption").textContent = meta.time_unknown
-    ? "Carta sin hora exacta (0° Aries a la izquierda): planetas y aspectos son precisos; Ascendente y casas se omiten por rigor."
-    : `Carta natal (${meta.house_system_label}) con Ascendente en ${natal.angles.ascendant.formatted} a la izquierda (horizonte este) y Medio Cielo en ${natal.angles.midheaven.formatted}.`;
-
+  // 3. Interactive SVG Natal Wheel (with optional Bi-Wheel) + Default Inspector (Sun)
+  rerenderWheel();
   renderPlanetInspector(natal.planets[0]);
 
   // 4. Elements, Modalities & Sect
@@ -891,6 +1103,7 @@ function renderFullChartExperience(data) {
 }
 
 function renderPlanetInspector(planet) {
+  state.activeInspector = { type: "planet", data: planet };
   const el = document.getElementById("inspector-content");
   el.innerHTML = `
     <div class="inspector-head">
@@ -899,7 +1112,7 @@ function renderPlanetInspector(planet) {
         <h3 id="inspector-title">${escapeHtml(planet.name)} en ${escapeHtml(planet.sign)}</h3>
         <div class="pillar-pos">
           ${escapeHtml(planet.formatted)}${planet.house ? ` · Casa ${planet.house}` : ""}
-          ${planet.retrograde ? ' <span class="retro-pill">℞ Retrógrado</span>' : ""}
+          ${planet.retrograde ? ` ${renderRetroPillButton("℞ Retrógrado")}` : ""}
         </div>
       </div>
       <div class="inspector-glyph" aria-hidden="true">${planet.glyph}</div>
@@ -909,6 +1122,22 @@ function renderPlanetInspector(planet) {
     <p>${escapeHtml(planet.in_sign_reading)}</p>
 
     ${
+      state.extendedMode && planet.extended_meaning
+        ? `<div class="extended-box"><h4>Explicación ampliada de ${escapeHtml(planet.name)}</h4><p>${escapeHtml(planet.extended_meaning)}</p></div>`
+        : ""
+    }
+
+    ${
+      planet.retrograde || (state.extendedMode && planet.retrograde_natal_vs_transit)
+        ? `<div class="example-callout">
+            <h4>${planet.retrograde ? `¿Qué significa nacer con ${escapeHtml(planet.name)} retrógrado (℞)?` : `Retrógrado natal vs. en tránsito`}</h4>
+            <p>${escapeHtml(planet.retrograde_natal_vs_transit || planet.retrograde_note)}</p>
+            <div style="margin-top:0.45rem">${renderRetroPillButton("Ver simulador orbital y videos en el Glosario →")}</div>
+          </div>`
+        : ""
+    }
+
+    ${
       planet.house_area
         ? `<div class="inspector-block"><h4>Escenario de vida (Casa ${planet.house})</h4><p>${escapeHtml(planet.house_area)}</p></div>`
         : ""
@@ -916,14 +1145,13 @@ function renderPlanetInspector(planet) {
 
     <div class="inspector-block">
       <h4>Dignidad clásica (Ptolomeo / Lilly)</h4>
-      <p><span class="dignity-pill">${escapeHtml(planet.dignity.status)}</span> ${escapeHtml(planet.dignity.explanation)}</p>
+      <p>${renderDignityPillButton(planet.dignity.status)} ${escapeHtml(planet.dignity.explanation)}</p>
       ${renderSourceChips(planet.dignity.sources)}
     </div>
 
     <div class="inspector-block">
       <h4>Base astronómica verificable</h4>
       <p class="muted-note">${escapeHtml(planet.astronomy)} (Longitud eclíptica: <span class="mono">${planet.longitude}°</span>, velocidad: <span class="mono">${planet.speed}°/día</span>).</p>
-      ${planet.retrograde ? `<p class="muted-note" style="margin-top:0.4rem"><strong>Sobre la retrogradación:</strong> ${escapeHtml(planet.retrograde_note)}</p>` : ""}
     </div>
 
     <div class="inspector-block">
@@ -935,7 +1163,54 @@ function renderPlanetInspector(planet) {
   `;
 }
 
+function renderTransitPlanetInspector(tp) {
+  state.activeInspector = { type: "transit", data: tp };
+  const el = document.getElementById("inspector-content");
+  const activeTransits = (state.currentData?.transitos_hoy?.transits || []).filter(
+    (t) => t.planet_a === tp.name
+  );
+  el.innerHTML = `
+    <div class="inspector-head">
+      <div>
+        <span class="pillar-kicker">Bi-Wheel · Tránsito del cielo hoy</span>
+        <h3 id="inspector-title">${escapeHtml(tp.name)} hoy en ${escapeHtml(tp.sign)}</h3>
+        <div class="pillar-pos">
+          ${escapeHtml(tp.formatted)}
+          ${tp.retrograde ? ` ${renderRetroPillButton("℞ Retrógrado hoy")}` : " · Directo"}
+        </div>
+      </div>
+      <div class="inspector-glyph" aria-hidden="true">${tp.glyph}</div>
+    </div>
+
+    <p>${escapeHtml(tp.plain_meaning)}</p>
+    <p class="muted-note">Velocidad actual: <span class="mono">${tp.speed}°/día</span> · Longitud eclíptica: <span class="mono">${tp.longitude}°</span>.</p>
+
+    <div class="inspector-block">
+      <h4>Aspectos exactos con tu carta natal hoy (orbe ≤ 3°)</h4>
+      ${
+        activeTransits.length
+          ? activeTransits
+              .map(
+                (t) =>
+                  `<p style="margin-bottom:0.45rem"><strong>${t.glyph_a} ${escapeHtml(t.planet_a)} ${t.glyph} ${t.glyph_b} ${escapeHtml(t.planet_b)}</strong> <span class="mono">(orbe ${t.orb}°)</span>: ${escapeHtml(t.summary)}</p>`
+              )
+              .join("")
+          : `<p class="muted-note">${escapeHtml(tp.name)} no forma hoy un aspecto mayor exacto (≤ 3°) con tus planetas natales; simplemente colorea el clima general de su casa en tu rueda.</p>`
+      }
+    </div>
+
+    ${
+      state.extendedMode && tp.retrograde_natal_vs_transit
+        ? `<div class="extended-box"><h4>Sobre la retrogradación de ${escapeHtml(tp.name)}</h4><p>${escapeHtml(tp.retrograde_natal_vs_transit)}</p></div>`
+        : ""
+    }
+
+    ${renderSourceChips(tp.sources)}
+  `;
+}
+
 function renderAspectInspector(asp) {
+  state.activeInspector = { type: "aspect", data: asp };
   const el = document.getElementById("inspector-content");
   el.innerHTML = `
     <div class="inspector-head">
@@ -949,6 +1224,17 @@ function renderAspectInspector(asp) {
 
     <p><strong>En síntesis:</strong> ${escapeHtml(asp.summary)}</p>
     <p>${escapeHtml(asp.plain_meaning)}</p>
+
+    ${
+      state.extendedMode && asp.extended_meaning
+        ? `<div class="extended-box"><h4>Historia y enfoque psicológico</h4><p>${escapeHtml(asp.extended_meaning)}</p></div>`
+        : ""
+    }
+    ${
+      state.extendedMode && asp.example
+        ? `<div class="example-callout"><h4>Ejemplo cotidiano</h4><p>${escapeHtml(asp.example)}</p></div>`
+        : ""
+    }
 
     <div class="inspector-block">
       <h4>Cómo trabajar con este aspecto</h4>
@@ -964,7 +1250,7 @@ function renderSubpanelPlanets(natal) {
   wrap.innerHTML = `
     <div class="table-scroll">
       <table>
-        <caption>Posiciones planetarias exactas (zodíaco tropical). Pulsa cualquier fila para abrir su lectura completa arriba.</caption>
+        <caption>Posiciones planetarias exactas (zodíaco tropical). Pulsa una fila para ver la lectura completa, o pulsa una insignia de Dignidad o ℞ Retrógrado para abrir su explicación en el Glosario.</caption>
         <thead>
           <tr>
             <th scope="col">Cuerpo</th>
@@ -984,8 +1270,8 @@ function renderSubpanelPlanets(natal) {
               <td class="mono">${escapeHtml(p.formatted)}</td>
               <td>${escapeHtml(p.element)} · ${escapeHtml(p.modality)}</td>
               <td>${p.house ? `Casa ${p.house}` : "—"}</td>
-              <td><span class="dignity-pill">${escapeHtml(p.dignity.status)}</span></td>
-              <td>${p.retrograde ? '<span class="retro-pill">℞ Retrógrado</span>' : "Directo"}</td>
+              <td>${renderDignityPillButton(p.dignity.status)}</td>
+              <td>${p.retrograde ? renderRetroPillButton("℞ Retrógrado") : "Directo"}</td>
             </tr>
           `
             )
@@ -1003,8 +1289,12 @@ function renderSubpanelPlanets(natal) {
         document.getElementById("inspector-content").scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
     };
-    row.addEventListener("click", activate);
+    row.addEventListener("click", (e) => {
+      if (e.target.closest("[data-glossary-slug]")) return;
+      activate();
+    });
     row.addEventListener("keydown", (e) => {
+      if (e.target.closest("[data-glossary-slug]")) return;
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         activate();
@@ -1032,6 +1322,11 @@ function renderSubpanelHouses(natal) {
           <p class="muted-note"><strong>Área:</strong> ${escapeHtml(h.area)}</p>
           <p style="margin-top:0.45rem">${escapeHtml(h.plain_meaning)}</p>
           ${
+            state.extendedMode && h.extended_meaning
+              ? `<div class="extended-box"><h4>Mirada histórica y psicológica</h4><p>${escapeHtml(h.extended_meaning)}</p></div>`
+              : ""
+          }
+          ${
             h.planets_in_house.length
               ? `<p class="muted-note"><strong>Planetas aquí:</strong> ${h.planets_in_house.map(escapeHtml).join(", ")}</p>`
               : ""
@@ -1040,6 +1335,105 @@ function renderSubpanelHouses(natal) {
         </article>
       `
         )
+        .join("")}
+    </div>
+  `;
+}
+
+function renderSubpanelLifeCycles(cyclesData) {
+  const wrap = document.getElementById("subpanel-ciclos");
+  if (!wrap) return;
+  if (!cyclesData || !cyclesData.cycles) {
+    wrap.innerHTML = `<p class="muted-note">Calcula una carta natal para ver tus Retornos de Saturno, Júpiter y Nodos Lunares.</p>`;
+    return;
+  }
+
+  const statusLabels = {
+    pasado: { text: "Pasado", cls: "cycle-status-pasado" },
+    activo: { text: "Activo ahora", cls: "cycle-status-activo" },
+    "próximo": { text: "Próximo", cls: "cycle-status-proximo" },
+  };
+
+  const renderReturnRows = (returnsList = []) =>
+    returnsList
+      .map((r) => {
+        const st = statusLabels[r.status] || statusLabels.pasado;
+        const multiPasses =
+          r.passes_count > 1
+            ? `<p class="muted-note" style="font-size:0.78rem;margin-top:0.25rem">Incluye ${r.passes_count} cruces exactos por retrogradación: ${r.passes
+                .map((p) => `${p.local_date}${p.is_retrograde_pass ? " (℞)" : ""}`)
+                .join(" · ")}</p>`
+            : "";
+        return `
+          <div class="cycle-return-row ${r.status === "activo" ? "is-active" : ""}">
+            <div class="journal-item-head" style="margin-bottom:0.2rem">
+              <strong>${escapeHtml(r.label)}</strong>
+              <span class="cycle-status-badge ${st.cls}">${st.text}</span>
+            </div>
+            <div><span class="mono"><strong>${escapeHtml(r.primary_date)}</strong></span> · Edad aproximada: <strong>${r.age_years} años</strong></div>
+            ${multiPasses}
+          </div>
+        `;
+      })
+      .join("");
+
+  const order = [
+    cyclesData.cycles.saturno,
+    cyclesData.cycles.jupiter,
+    cyclesData.cycles.nodos_lunares,
+  ].filter(Boolean);
+
+  wrap.innerHTML = `
+    <p class="muted-note" style="margin-bottom:1rem">
+      ${escapeHtml(cyclesData.methodology_note)}
+      ${cyclesData.current_age_years >= 0 ? ` (Edad actual calculada: <strong class="mono">${cyclesData.current_age_years} años</strong>.)` : ""}
+    </p>
+    <div class="cycles-grid">
+      ${order
+        .map((c) => {
+          const g = c.guide || {};
+          const displayReturns = c.planet === "Júpiter" && c.returns.length > 4
+            ? [
+                ...(c.highlighted_return ? [c.highlighted_return] : []),
+                ...c.returns.filter((r) => r.occurrence !== c.highlighted_return?.occurrence),
+              ]
+            : c.returns;
+
+          return `
+            <article class="cycle-card">
+              <div class="atlas-card-head">
+                <div>
+                  <span class="pillar-kicker">${escapeHtml(c.planet)} natal en ${escapeHtml(c.natal_position)}${c.natal_house ? ` · Casa ${c.natal_house}` : ""}</span>
+                  <h3>${escapeHtml(g.title || c.planet)}</h3>
+                </div>
+                <div class="atlas-glyph-badge" aria-hidden="true">${c.glyph}</div>
+              </div>
+              <p class="muted-note" style="font-size:0.83rem"><strong>Cadencia:</strong> ${escapeHtml(g.cycle_years || "")} · ${escapeHtml(g.typical_ages || "")}</p>
+
+              <div class="cycle-return-list">
+                ${
+                  c.planet === "Júpiter" && c.highlighted_return
+                    ? renderReturnRows([c.highlighted_return]) +
+                      `<details style="margin-top:0.25rem"><summary style="font-size:0.82rem;cursor:pointer;color:var(--accent-slate);font-weight:600">Ver todos los retornos de Júpiter (${c.returns.length})</summary><div class="cycle-return-list" style="margin-top:0.45rem">${renderReturnRows(c.returns)}</div></details>`
+                    : renderReturnRows(displayReturns)
+                }
+              </div>
+
+              <div class="inspector-block">
+                <h4>Astronomía verificable</h4>
+                <p class="muted-note" style="font-size:0.84rem">${escapeHtml(g.astronomy || "")}</p>
+              </div>
+              <p style="font-size:0.89rem">${escapeHtml(g.psychological_meaning || "")}</p>
+              ${
+                state.extendedMode && g.everyday_experience
+                  ? `<div class="example-callout"><h4>Cómo se vive en lo cotidiano</h4><p>${escapeHtml(g.everyday_experience)}</p></div>`
+                  : ""
+              }
+              <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(g.reflection_prompt || "")}</p>
+              ${renderSourceChips(g.source_details || cyclesData.sources)}
+            </article>
+          `;
+        })
         .join("")}
     </div>
   `;
@@ -1524,6 +1918,11 @@ function renderAtlasContent() {
             </div>
             <p style="font-size:0.9rem">${escapeHtml(s.editorial_note || s.summary)}</p>
             ${
+              state.extendedMode && s.extended_meaning
+                ? `<div class="extended-box"><h4>Explicación ampliada</h4><p>${escapeHtml(s.extended_meaning)}</p></div>`
+                : ""
+            }
+            ${
               s.classical_vs_modern
                 ? `<div class="classical-modern-box"><h4>Clásico vs. Moderno</h4><p style="font-size:0.86rem">${escapeHtml(s.classical_vs_modern)}</p></div>`
                 : ""
@@ -1542,7 +1941,7 @@ function renderAtlasContent() {
   if (tab === "planets") {
     const items = (state.atlasData.planets || []).filter((p) => {
       if (!q) return true;
-      const hay = `${p.name} ${p.category} ${p.question} ${p.astronomy} ${p.plain_meaning} ${p.retrograde_note}`.toLowerCase();
+      const hay = `${p.name} ${p.category} ${p.question} ${p.astronomy} ${p.plain_meaning} ${p.extended_meaning || ""} ${p.retrograde_note} ${p.retrograde_natal_vs_transit || ""}`.toLowerCase();
       return hay.includes(q);
     });
     if (!items.length) {
@@ -1564,13 +1963,20 @@ function renderAtlasContent() {
             </div>
             <p><strong>¿Qué pregunta responde?</strong> ${escapeHtml(p.question)}</p>
             <p style="font-size:0.9rem">${escapeHtml(p.plain_meaning)}</p>
+            ${
+              state.extendedMode && p.extended_meaning
+                ? `<div class="extended-box"><h4>Historia y enfoque psicológico</h4><p>${escapeHtml(p.extended_meaning)}</p></div>`
+                : ""
+            }
             <div class="inspector-block">
               <h4>Base astronómica</h4>
               <p class="muted-note" style="font-size:0.84rem">${escapeHtml(p.astronomy)}</p>
             </div>
             <div class="inspector-block">
-              <h4>Retrogradación</h4>
-              <p class="muted-note" style="font-size:0.84rem">${escapeHtml(p.retrograde_note)}</p>
+              <h4>Retrogradación ${renderRetroPillButton("℞ Ver en Glosario")}</h4>
+              <p class="muted-note" style="font-size:0.84rem">${escapeHtml(
+                state.extendedMode && p.retrograde_natal_vs_transit ? p.retrograde_natal_vs_transit : p.retrograde_note
+              )}</p>
             </div>
             ${renderSourceChips(p.source_details)}
           </article>
@@ -1585,7 +1991,7 @@ function renderAtlasContent() {
   if (tab === "houses") {
     const items = (state.atlasData.houses || []).filter((h) => {
       if (!q) return true;
-      const hay = `casa ${h.number} ${h.name} ${h.area} ${h.plain_meaning} ${h.reflection}`.toLowerCase();
+      const hay = `casa ${h.number} ${h.name} ${h.area} ${h.plain_meaning} ${h.extended_meaning || ""} ${h.reflection}`.toLowerCase();
       return hay.includes(q);
     });
     if (!items.length) {
@@ -1607,6 +2013,11 @@ function renderAtlasContent() {
             </div>
             <p class="muted-note"><strong>Áreas de vida:</strong> ${escapeHtml(h.area)}</p>
             <p style="font-size:0.9rem">${escapeHtml(h.plain_meaning)}</p>
+            ${
+              state.extendedMode && h.extended_meaning
+                ? `<div class="extended-box"><h4>Tradición antigua y psicología</h4><p>${escapeHtml(h.extended_meaning)}</p></div>`
+                : ""
+            }
             <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(h.reflection)}</p>
             ${renderSourceChips(h.source_details)}
           </article>
@@ -1621,7 +2032,7 @@ function renderAtlasContent() {
   // Aspects
   const items = (state.atlasData.aspects || []).filter((a) => {
     if (!q) return true;
-    const hay = `${a.name} ${a.angle} ${a.nature} ${a.plain_meaning} ${a.advice}`.toLowerCase();
+    const hay = `${a.name} ${a.angle} ${a.nature} ${a.plain_meaning} ${a.extended_meaning || ""} ${a.example || ""} ${a.advice}`.toLowerCase();
     return hay.includes(q);
   });
   if (!items.length) {
@@ -1643,6 +2054,16 @@ function renderAtlasContent() {
           </div>
           <p class="muted-note"><strong>Dinámica:</strong> ${escapeHtml(a.nature)}</p>
           <p style="font-size:0.9rem">${escapeHtml(a.plain_meaning)}</p>
+          ${
+            state.extendedMode && a.extended_meaning
+              ? `<div class="extended-box"><h4>Tradición clásica y psicología</h4><p>${escapeHtml(a.extended_meaning)}</p></div>`
+              : ""
+          }
+          ${
+            state.extendedMode && a.example
+              ? `<div class="example-callout"><h4>Ejemplo concreto</h4><p>${escapeHtml(a.example)}</p></div>`
+              : ""
+          }
           <p class="pillar-reflection"><strong>Cómo trabajarlo:</strong> ${escapeHtml(a.advice)}</p>
           ${renderSourceChips(a.source_details)}
         </article>
@@ -1860,6 +2281,13 @@ function initSynastryControls() {
       timeEl.disabled = chk.checked;
     });
     const cityEl = document.getElementById(`syn-${side}-ciudad`);
+    cityEl.addEventListener("input", () => {
+      document.getElementById(`syn-${side}-lat`).value = "";
+      document.getElementById(`syn-${side}-lon`).value = "";
+      document.getElementById(`syn-${side}-tz`).value = "";
+      const st = document.getElementById(`syn-${side}-geocode-status`);
+      if (st) st.textContent = "";
+    });
     cityEl.addEventListener("change", () =>
       syncCityCoordinates(`syn-${side}-ciudad`, `syn-${side}-lat`, `syn-${side}-lon`, `syn-${side}-tz`)
     );
@@ -1870,6 +2298,16 @@ function initSynastryControls() {
       const prof = state.profiles.find((p) => String(p.id) === e.target.value);
       if (prof) fillSynastryPerson(side, prof);
     });
+    document.getElementById(`btn-geocode-syn-${side}`)?.addEventListener("click", () =>
+      geocodeCityIntoInputs({
+        cityId: `syn-${side}-ciudad`,
+        latId: `syn-${side}-lat`,
+        lonId: `syn-${side}-lon`,
+        tzId: `syn-${side}-tz`,
+        statusId: `syn-${side}-geocode-status`,
+        btnId: `btn-geocode-syn-${side}`,
+      })
+    );
   });
 
   document.getElementById("synastry-form").addEventListener("submit", (e) => {
@@ -1995,8 +2433,26 @@ function renderSchoolsComparison(data) {
 }
 
 // =========================================================================
-// View 6: Reflective Tarot
+// View 6: Reflective Tarot & 22 Major Arcana Illustrated Gallery
 // =========================================================================
+function renderTarotArtwork(card, isReversed = false) {
+  const alt = `${card.roman} ${card.name} — ${card.archetype}${isReversed ? " (Invertida)" : ""}`;
+  return `
+    <div class="tarot-art-frame">
+      <img
+        src="${escapeHtml(card.image_url)}"
+        alt="${escapeHtml(alt)}"
+        class="tarot-art-img ${isReversed ? "is-reversed" : ""}"
+        loading="lazy"
+        decoding="async"
+        width="480"
+        height="720"
+      >
+    </div>
+    ${card.artwork_source ? `<p class="tarot-art-credit">Ilustración: ${escapeHtml(card.artwork_source)}</p>` : ""}
+  `;
+}
+
 async function drawTarotCards() {
   const count = document.querySelector('input[name="tarot-count"]:checked')?.value || "3";
   const invertidas = document.getElementById("tarot-reversed").checked;
@@ -2014,19 +2470,34 @@ async function drawTarotCards() {
           <article class="tarot-card">
             <div class="journal-item-head">
               <span class="pillar-kicker">${escapeHtml(c.position)}</span>
-              <span class="dignity-pill">${escapeHtml(c.orientation)}</span>
+              <span class="${c.is_reversed ? "retro-pill" : "dignity-pill"}">${escapeHtml(c.orientation)}</span>
             </div>
-            <div style="display:flex;align-items:baseline;gap:0.65rem;margin:0.25rem 0 0.5rem">
+            ${renderTarotArtwork(c, Boolean(c.is_reversed))}
+            <div style="display:flex;align-items:baseline;gap:0.65rem;margin:0.2rem 0 0.45rem">
               <span class="tarot-roman">${escapeHtml(c.roman)}</span>
               <h3>${escapeHtml(c.name)}</h3>
             </div>
             <p class="muted-note"><strong>Arquetipo:</strong> ${escapeHtml(c.archetype)} · <em>Vínculo clásico: ${escapeHtml(c.astro_link)}</em></p>
             <p style="margin-top:0.55rem">${escapeHtml(c.reading)}</p>
+            ${
+              c.extended_meaning
+                ? `<div class="extended-box"><h4>Lectura ampliada</h4><p>${escapeHtml(c.extended_meaning)}</p></div>`
+                : ""
+            }
+            ${
+              c.light_and_shadow
+                ? `<div class="light-shadow-grid">
+                    <div class="ls-box ls-light"><strong>Luz:</strong> ${escapeHtml(c.light_and_shadow.light)}</div>
+                    <div class="ls-box ls-shadow"><strong>Sombra:</strong> ${escapeHtml(c.light_and_shadow.shadow)}</div>
+                  </div>`
+                : ""
+            }
             <p class="muted-note" style="font-size:0.84rem"><strong>Iconografía:</strong> ${escapeHtml(c.imagery)}</p>
             <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(c.question)}</p>
             <div style="margin-top:0.75rem">
               <button type="button" class="btn btn-ghost btn-sm" data-log-tarot="${idx}">Guardar en mi Diario →</button>
             </div>
+            ${renderSourceChips(c.source_details || res.sources)}
           </article>
         `
           )
@@ -2050,6 +2521,117 @@ async function drawTarotCards() {
   } catch (err) {
     wrap.innerHTML = `<div class="alert-banner" role="alert">${escapeHtml(err.message)}</div>`;
   }
+}
+
+async function loadTarotGallery() {
+  const wrap = document.getElementById("tarot-gallery-content");
+  if (!wrap) return;
+  try {
+    const data = await api("/api/tarot/galeria");
+    state.tarotGallery = data;
+    renderTarotGallery(data);
+  } catch (err) {
+    wrap.innerHTML = `<div class="alert-banner" role="alert">No se pudo cargar la galería de Arcanos: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function renderTarotGallery(data) {
+  const wrap = document.getElementById("tarot-gallery-content");
+  if (!wrap) return;
+  const cards = data.cartas || [];
+  wrap.innerHTML = `
+    <p class="muted-note">${escapeHtml(data.approach_note)} Pulsa cualquier arcano para abrir su ficha completa (al derecho, invertida, luz/sombra y citas).</p>
+    <div class="tarot-gallery-grid">
+      ${cards
+        .map(
+          (c, idx) => `
+        <button type="button" class="tarot-gallery-tile" data-gallery-idx="${idx}">
+          ${renderTarotArtwork(c, false)}
+          <div style="display:flex;align-items:baseline;gap:0.45rem">
+            <span class="tarot-roman" style="font-size:1.1rem">${escapeHtml(c.roman)}</span>
+            <strong style="font-size:0.95rem">${escapeHtml(c.name)}</strong>
+          </div>
+          <span class="muted-note" style="font-size:0.78rem">${escapeHtml(c.archetype)}</span>
+        </button>
+      `
+        )
+        .join("")}
+    </div>
+    ${renderSourceChips(data.sources)}
+  `;
+
+  wrap.querySelectorAll("[data-gallery-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const card = cards[Number(btn.dataset.galleryIdx)];
+      if (card) openTarotDetailDialog(card);
+    });
+  });
+}
+
+function openTarotDetailDialog(card) {
+  const dialog = document.getElementById("tarot-dialog");
+  const body = document.getElementById("tarot-dialog-body");
+  if (!dialog || !body) return;
+  body.innerHTML = `
+    <div class="dialog-head">
+      <span class="pillar-kicker">Arcano Mayor ${escapeHtml(card.roman)} · Vínculo clásico: ${escapeHtml(card.astro_link)}</span>
+      <button type="button" class="icon-btn" id="tarot-dialog-close" aria-label="Cerrar ficha de arcano">✕</button>
+    </div>
+    <h2 id="tarot-dialog-title">${escapeHtml(card.roman)} · ${escapeHtml(card.name)}</h2>
+    <div class="tarot-dialog-layout" style="margin-top:0.85rem">
+      <div>${renderTarotArtwork(card, false)}</div>
+      <div>
+        <p class="muted-note"><strong>Arquetipo:</strong> ${escapeHtml(card.archetype)}</p>
+        <p style="margin-top:0.5rem"><strong>Al derecho:</strong> ${escapeHtml(card.upright)}</p>
+        <p><strong>Invertida (matiz interior):</strong> ${escapeHtml(card.reversed)}</p>
+        ${
+          card.extended_meaning
+            ? `<div class="extended-box"><h4>Lectura ampliada</h4><p>${escapeHtml(card.extended_meaning)}</p></div>`
+            : ""
+        }
+        ${
+          card.light_and_shadow
+            ? `<div class="light-shadow-grid">
+                <div class="ls-box ls-light"><strong>Luz:</strong> ${escapeHtml(card.light_and_shadow.light)}</div>
+                <div class="ls-box ls-shadow"><strong>Sombra:</strong> ${escapeHtml(card.light_and_shadow.shadow)}</div>
+              </div>`
+            : ""
+        }
+        <p class="muted-note" style="font-size:0.84rem"><strong>Iconografía:</strong> ${escapeHtml(card.imagery)}</p>
+        <p class="pillar-reflection"><strong>Pregunta reflexiva:</strong> ${escapeHtml(card.question)}</p>
+        ${renderSourceChips(card.source_details)}
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-secondary btn-sm" id="tarot-dialog-journal">Guardar reflexión en mi Diario →</button>
+      <form method="dialog"><button type="submit" class="btn btn-primary btn-sm">Cerrar</button></form>
+    </div>
+  `;
+  document.getElementById("tarot-dialog-close")?.addEventListener("click", () => dialog.close());
+  document.getElementById("tarot-dialog-journal")?.addEventListener("click", () => {
+    dialog.close();
+    prefillJournal({
+      escuela: "tarot",
+      evento: `Tarot · ${card.roman} ${card.name} (Galería de Arcanos)`,
+      enunciado: `Reflexión inspirada por ${card.name}: ${card.question}`,
+    });
+  });
+  dialog.showModal();
+}
+
+function initTarotControls() {
+  const buttons = Array.from(document.querySelectorAll(".tarot-tab-btn"));
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.tarotTab = btn.dataset.tarotTab;
+      buttons.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tarotTab === state.tarotTab)));
+      document.getElementById("tarot-panel-draw").hidden = state.tarotTab !== "draw";
+      document.getElementById("tarot-panel-gallery").hidden = state.tarotTab !== "gallery";
+      if (state.tarotTab === "gallery" && !state.tarotGallery) {
+        loadTarotGallery();
+      }
+    });
+  });
 }
 
 // =========================================================================
@@ -2219,29 +2801,237 @@ function renderJournalList(rows) {
 }
 
 // =========================================================================
-// View 8: Glossary & Sources Library
+// View 7: Retrograde Motion Orbital Simulator + Rich Glossary (22 entries)
 // =========================================================================
-async function loadGlossary(query = "") {
-  try {
-    const { terminos } = await api(`/api/glosario?q=${encodeURIComponent(query)}`);
-    state.glossaryLoaded = true;
-    const grid = document.getElementById("glossary-grid");
-    if (!terminos.length) {
-      grid.innerHTML = `<p class="muted-note">No encontramos términos que coincidan con "${escapeHtml(query)}".</p>`;
-      return;
+const retroSim = {
+  mode: "outer", // 'outer' (Marte/Júpiter) | 'inner' (Mercurio)
+  playing: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  visible: false,
+  t: -2.15,
+  tMin: -2.15,
+  tMax: 2.15,
+  lastTs: 0,
+  rafId: null,
+  prevAlpha: null,
+  trail: [],
+};
+
+function resetRetroSimulator() {
+  retroSim.t = retroSim.tMin;
+  retroSim.prevAlpha = null;
+  retroSim.trail = [];
+  retroSim.lastTs = 0;
+  const trailGroup = document.getElementById("sim-trail-group");
+  if (trailGroup) trailGroup.innerHTML = "";
+  updateRetroSimulatorFrame(0);
+}
+
+function setRetroSimulatorVisible(isVisible) {
+  retroSim.visible = isVisible;
+  if (isVisible) {
+    if (!retroSim.trail.length) updateRetroSimulatorFrame(0);
+    if (retroSim.playing && !retroSim.rafId) {
+      retroSim.lastTs = 0;
+      retroSim.rafId = requestAnimationFrame(stepRetroSimulator);
     }
-    grid.innerHTML = terminos
-      .map(
-        (t) => `
-        <article class="glossary-item">
-          <span class="pillar-kicker">${escapeHtml(t.category)}</span>
-          <h4>${escapeHtml(t.term)}</h4>
-          <p style="font-size:0.9rem;margin-top:0.35rem">${escapeHtml(t.definition)}</p>
-          ${renderSourceChips(t.source_details)}
-        </article>
-      `
-      )
-      .join("");
+  } else if (retroSim.rafId) {
+    cancelAnimationFrame(retroSim.rafId);
+    retroSim.rafId = null;
+  }
+}
+
+function stepRetroSimulator(ts) {
+  if (!retroSim.visible || !retroSim.playing) {
+    retroSim.rafId = null;
+    return;
+  }
+  if (!retroSim.lastTs) retroSim.lastTs = ts;
+  const dt = Math.min(0.05, (ts - retroSim.lastTs) / 1000);
+  retroSim.lastTs = ts;
+  updateRetroSimulatorFrame(dt);
+  retroSim.rafId = requestAnimationFrame(stepRetroSimulator);
+}
+
+function updateRetroSimulatorFrame(dt) {
+  const svg = document.getElementById("retro-sim-svg");
+  if (!svg) return;
+
+  const cx = 205;
+  const cy = 158;
+  const speed = 0.58;
+  retroSim.t += dt * speed;
+  if (retroSim.t > retroSim.tMax) {
+    retroSim.t = retroSim.tMin;
+    retroSim.prevAlpha = null;
+    retroSim.trail = [];
+  }
+  const t = retroSim.t;
+
+  let rE;
+  let rP;
+  let xE;
+  let yE;
+  let xP;
+  let yP;
+  let planetName;
+
+  if (retroSim.mode === "outer") {
+    rE = 74;
+    rP = 126;
+    const thE = 0.95 * t;
+    const thP = 0.44 * t;
+    xE = cx + rE * Math.cos(thE);
+    yE = cy - rE * Math.sin(thE);
+    xP = cx + rP * Math.cos(thP);
+    yP = cy - rP * Math.sin(thP);
+    planetName = "Marte / Júpiter";
+  } else {
+    rE = 122;
+    rP = 54;
+    const thE = Math.PI + 0.42 * t;
+    const thP = Math.PI + 1.48 * t;
+    xE = cx + rE * Math.cos(thE);
+    yE = cy - rE * Math.sin(thE);
+    xP = cx + rP * Math.cos(thP);
+    yP = cy - rP * Math.sin(thP);
+    planetName = "Mercurio";
+  }
+
+  // Update orbit circles for visual clarity
+  const orbitOuter = document.getElementById("sim-orbit-outer");
+  const orbitInner = document.getElementById("sim-orbit-inner");
+  if (orbitOuter && orbitInner) {
+    orbitOuter.setAttribute("r", String(Math.max(rE, rP)));
+    orbitInner.setAttribute("r", String(Math.min(rE, rP)));
+  }
+
+  // Geocentric apparent direction angle (math y-up)
+  const dx = xP - xE;
+  const dyMath = -(yP - yE);
+  const alpha = Math.atan2(dyMath, dx);
+  const isRetro = retroSim.prevAlpha !== null ? alpha < retroSim.prevAlpha - 1e-4 : false;
+  retroSim.prevAlpha = alpha;
+
+  // Map apparent longitude vertically onto the right zodiacal panel (x = 496..644, y = 76..266)
+  const progress = (t - retroSim.tMin) / (retroSim.tMax - retroSim.tMin);
+  const projX = 496 + progress * 144;
+  const projY = Math.max(76, Math.min(266, 171 - alpha * 78));
+
+  // Position Earth, Planet, labels, sightline & projected dot
+  document.getElementById("sim-earth-dot")?.setAttribute("cx", xE.toFixed(1));
+  document.getElementById("sim-earth-dot")?.setAttribute("cy", yE.toFixed(1));
+  const eLbl = document.getElementById("sim-earth-label");
+  if (eLbl) {
+    eLbl.setAttribute("x", xE.toFixed(1));
+    eLbl.setAttribute("y", (yE - 13).toFixed(1));
+  }
+
+  document.getElementById("sim-planet-dot")?.setAttribute("cx", xP.toFixed(1));
+  document.getElementById("sim-planet-dot")?.setAttribute("cy", yP.toFixed(1));
+  const pLbl = document.getElementById("sim-planet-label");
+  if (pLbl) {
+    pLbl.setAttribute("x", xP.toFixed(1));
+    pLbl.setAttribute("y", (yP - 13).toFixed(1));
+    pLbl.textContent = planetName;
+  }
+
+  const sight = document.getElementById("sim-sightline");
+  if (sight) {
+    sight.setAttribute("x1", xE.toFixed(1));
+    sight.setAttribute("y1", yE.toFixed(1));
+    sight.setAttribute("x2", "484");
+    sight.setAttribute("y2", projY.toFixed(1));
+    sight.setAttribute("stroke", isRetro ? "var(--accent-terracotta)" : "var(--accent-brass)");
+  }
+
+  const pDot = document.getElementById("sim-proj-dot");
+  if (pDot) {
+    pDot.setAttribute("cx", projX.toFixed(1));
+    pDot.setAttribute("cy", projY.toFixed(1));
+    pDot.setAttribute("fill", isRetro ? "var(--accent-terracotta)" : "var(--accent-sage)");
+  }
+
+  // Record & render apparent loop trail
+  if (!retroSim.trail.length || Math.hypot(projX - retroSim.trail[retroSim.trail.length - 1].x, projY - retroSim.trail[retroSim.trail.length - 1].y) >= 2.2) {
+    retroSim.trail.push({ x: projX, y: projY, retro: isRetro });
+    const trailGroup = document.getElementById("sim-trail-group");
+    if (trailGroup && retroSim.trail.length >= 2) {
+      const prev = retroSim.trail[retroSim.trail.length - 2];
+      const curr = retroSim.trail[retroSim.trail.length - 1];
+      const seg = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      seg.setAttribute("x1", prev.x.toFixed(1));
+      seg.setAttribute("y1", prev.y.toFixed(1));
+      seg.setAttribute("x2", curr.x.toFixed(1));
+      seg.setAttribute("y2", curr.y.toFixed(1));
+      seg.setAttribute("stroke", curr.retro ? "var(--accent-terracotta)" : "var(--accent-sage)");
+      seg.setAttribute("stroke-width", curr.retro ? "3.2" : "2.2");
+      seg.setAttribute("stroke-linecap", "round");
+      trailGroup.appendChild(seg);
+    }
+  }
+
+  // Status badge & caption
+  const badge = document.getElementById("sim-phase-badge");
+  const cap = document.getElementById("sim-phase-caption");
+  if (badge && cap) {
+    if (isRetro) {
+      badge.className = "retro-pill";
+      badge.textContent = "℞ Retrogradación aparente ←";
+      cap.textContent =
+        retroSim.mode === "outer"
+          ? "La Tierra está adelantando al planeta exterior por el carril interior: su proyección parece retroceder."
+          : "Mercurio está adelantando a la Tierra por su órbita interior: visto desde aquí parece invertir el sentido.";
+    } else {
+      badge.className = "epist-badge epist-tradicion_psicologica";
+      badge.textContent = "Movimiento directo →";
+      cap.textContent = "Ambos planetas orbitan siempre hacia adelante alrededor del Sol; la proyección avanza con normalidad.";
+    }
+  }
+}
+
+function initRetrogradeSimulator() {
+  const playBtn = document.getElementById("sim-play-toggle");
+  const resetBtn = document.getElementById("sim-reset");
+  const modeBtns = Array.from(document.querySelectorAll(".sim-mode-btn"));
+
+  const syncPlayBtn = () => {
+    if (!playBtn) return;
+    playBtn.setAttribute("aria-pressed", String(retroSim.playing));
+    playBtn.textContent = retroSim.playing ? "⏸ Pausar" : "▶ Reproducir";
+  };
+  syncPlayBtn();
+
+  playBtn?.addEventListener("click", () => {
+    retroSim.playing = !retroSim.playing;
+    syncPlayBtn();
+    if (retroSim.playing && retroSim.visible && !retroSim.rafId) {
+      retroSim.lastTs = 0;
+      retroSim.rafId = requestAnimationFrame(stepRetroSimulator);
+    }
+  });
+
+  resetBtn?.addEventListener("click", () => {
+    resetRetroSimulator();
+  });
+
+  modeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      retroSim.mode = btn.dataset.simMode || "outer";
+      modeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.simMode === retroSim.mode)));
+      resetRetroSimulator();
+    });
+  });
+
+  resetRetroSimulator();
+}
+
+async function loadGlossary() {
+  try {
+    const { terminos } = await api("/api/glosario");
+    state.glossaryEntries = terminos;
+    state.glossaryLoaded = true;
+    renderGlossaryCategoryChips();
+    renderGlossaryEntries();
   } catch (err) {
     console.error("Error cargando glosario:", err);
     const grid = document.getElementById("glossary-grid");
@@ -2251,13 +3041,156 @@ async function loadGlossary(query = "") {
   }
 }
 
-function renderSourcesLibrary(fuentes) {
+function renderGlossaryCategoryChips() {
+  const wrap = document.getElementById("glossary-category-chips");
+  if (!wrap) return;
+  const cats = Array.from(new Set(state.glossaryEntries.map((t) => t.category)));
+  const items = [{ id: "all", label: `Todos (${state.glossaryEntries.length})` }, ...cats.map((c) => ({ id: c, label: c }))];
+  wrap.innerHTML = items
+    .map(
+      (c) =>
+        `<button type="button" class="filter-chip" aria-pressed="${state.glossaryCategory === c.id}" data-glossary-cat="${escapeHtml(c.id)}">${escapeHtml(c.label)}</button>`
+    )
+    .join("");
+  wrap.querySelectorAll("[data-glossary-cat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.glossaryCategory = btn.dataset.glossaryCat;
+      renderGlossaryCategoryChips();
+      renderGlossaryEntries();
+    });
+  });
+}
+
+function renderGlossaryVideoBlock(video, extraVideos = []) {
+  if (!video || !video.youtube_id) return "";
+  const extraHtml = Array.isArray(extraVideos) && extraVideos.length
+    ? `<div style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px dashed var(--border-subtle)">
+        <span class="coords-mini-label">Video complementario</span>
+        ${extraVideos
+          .map(
+            (ev) => `
+          <div class="video-meta-row" style="margin-top:0.3rem">
+            <span><strong>${escapeHtml(ev.title)}</strong>${ev.summary ? ` — <span class="muted-note">${escapeHtml(ev.summary)}</span>` : ""}</span>
+            <a href="${escapeHtml(ev.url || `https://www.youtube.com/watch?v=${ev.youtube_id}`)}" target="_blank" rel="noopener noreferrer" class="cite-link">Ver en YouTube ↗</a>
+          </div>
+        `
+          )
+          .join("")}
+      </div>`
+    : "";
+
+  return `
+    <div class="glossary-video-box">
+      <div class="video-embed-frame">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.youtube_id)}"
+          title="${escapeHtml(video.title || "Video educativo verificado")}"
+          loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
+        ></iframe>
+      </div>
+      <div class="video-meta-row">
+        <strong>${escapeHtml(video.title)}</strong>
+        <a href="${escapeHtml(video.url || `https://www.youtube.com/watch?v=${video.youtube_id}`)}" target="_blank" rel="noopener noreferrer" class="cite-link">Ver en YouTube ↗</a>
+      </div>
+      ${video.summary ? `<p class="muted-note" style="font-size:0.8rem;margin-top:0.25rem">${escapeHtml(video.summary)}</p>` : ""}
+      ${extraHtml}
+    </div>
+  `;
+}
+
+function renderGlossaryEntries() {
+  const grid = document.getElementById("glossary-grid");
+  if (!grid) return;
+  const q = state.glossaryQuery.trim().toLowerCase();
+  const cat = state.glossaryCategory;
+
+  const filtered = state.glossaryEntries.filter((t) => {
+    if (cat !== "all" && t.category !== cat) return false;
+    if (!q) return true;
+    const hay = `${t.term} ${t.slug} ${t.category} ${t.definition} ${t.deep_explanation || ""} ${t.concrete_example || ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (!filtered.length) {
+    grid.innerHTML = `<p class="muted-note">No encontramos términos que coincidan con "${escapeHtml(state.glossaryQuery)}".</p>`;
+    return;
+  }
+
+  grid.innerHTML = filtered
+    .map(
+      (t) => `
+      <article class="glossary-item" id="glossary-entry-${escapeHtml(t.slug)}">
+        <div class="journal-item-head" style="margin-bottom:0.15rem">
+          <span class="pillar-kicker">${escapeHtml(t.category)}</span>
+          ${t.video ? '<span class="epist-badge epist-hecho_astronomico">▶ Video educativo</span>' : ""}
+        </div>
+        <h4>${escapeHtml(t.term)}</h4>
+        <p style="font-size:0.93rem"><strong>${escapeHtml(t.definition)}</strong></p>
+        ${
+          t.deep_explanation
+            ? `<div class="glossary-deep">${formatParagraphs(t.deep_explanation)}</div>`
+            : ""
+        }
+        ${
+          t.concrete_example
+            ? `<div class="example-callout"><h4>Ejemplo cotidiano</h4><p>${escapeHtml(t.concrete_example)}</p></div>`
+            : ""
+        }
+        ${renderGlossaryVideoBlock(t.video, t.extra_videos)}
+        ${renderSourceChips(t.source_details)}
+      </article>
+    `
+    )
+    .join("");
+}
+
+// =========================================================================
+// View 9: Filterable 22 Sources Library
+// =========================================================================
+function matchesSourceFilter(source, filterKey) {
+  if (filterKey === "all") return true;
+  if (filterKey === "tradicion_clasica") {
+    return source.epistemology === "tradicion_clasica" || source.epistemology === "investigacion_historica";
+  }
+  if (filterKey === "vedica_china") {
+    return source.epistemology === "tradicion_vedica" || source.epistemology === "tradicion_china";
+  }
+  return source.epistemology === filterKey;
+}
+
+function renderSourcesLibrary() {
   const grid = document.getElementById("sources-grid");
-  grid.innerHTML = fuentes
+  const countLabel = document.getElementById("sources-count-label");
+  if (!grid) return;
+
+  const q = state.sourceQuery.trim().toLowerCase();
+  const filtered = state.sourcesList.filter((s) => {
+    if (!matchesSourceFilter(s, state.sourceFilter)) return false;
+    if (!q) return true;
+    const hay = `${s.id} ${s.short} ${s.author} ${s.title} ${s.year} ${s.tradition} ${s.epistemology_label} ${s.summary}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (countLabel) {
+    countLabel.textContent = `Mostrando ${filtered.length} de ${state.sourcesList.length} fuentes primarias.`;
+  }
+
+  if (!filtered.length) {
+    grid.innerHTML = `<p class="muted-note">No hay fuentes que coincidan con ese filtro o búsqueda.</p>`;
+    return;
+  }
+
+  grid.innerHTML = filtered
     .map(
       (s) => `
       <article class="source-card">
-        <div><span class="epist-badge epist-${escapeHtml(s.epistemology)}">${escapeHtml(s.epistemology_label)}</span></div>
+        <div class="journal-item-head" style="margin-bottom:0.2rem">
+          <span class="epist-badge epist-${escapeHtml(s.epistemology)}">${escapeHtml(s.epistemology_label)}</span>
+          <span class="mono" style="font-size:0.75rem">${escapeHtml(s.id)}</span>
+        </div>
         <h4>${escapeHtml(s.title)}</h4>
         <p class="muted-note" style="font-size:0.84rem"><strong>${escapeHtml(s.author)}</strong> · ${escapeHtml(s.year)} · ${escapeHtml(s.tradition)}</p>
         <p style="font-size:0.9rem">${escapeHtml(s.summary)}</p>
@@ -2272,6 +3205,66 @@ function renderSourcesLibrary(fuentes) {
     .join("");
 }
 
+function initSourcesControls() {
+  const chips = Array.from(document.querySelectorAll("[data-source-filter]"));
+  chips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      state.sourceFilter = chip.dataset.sourceFilter || "all";
+      chips.forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.sourceFilter === state.sourceFilter)));
+      renderSourcesLibrary();
+    });
+  });
+
+  const searchInput = document.getElementById("sources-search");
+  let timer = null;
+  searchInput?.addEventListener("input", (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      state.sourceQuery = e.target.value;
+      renderSourcesLibrary();
+    }, 120);
+  });
+}
+
+// =========================================================================
+// Mode Toggles (Bi-Wheel & Extended Reading Mode)
+// =========================================================================
+function initEnhancementToggles() {
+  // Bi-Wheel toggle
+  const biToggle = document.getElementById("toggle-biwheel");
+  biToggle?.addEventListener("change", () => {
+    state.biWheelEnabled = biToggle.checked;
+    rerenderWheel();
+    announce(
+      state.biWheelEnabled
+        ? "Modo Bi-Wheel activado: tránsitos de hoy superpuestos en el anillo exterior."
+        : "Modo Bi-Wheel desactivado."
+    );
+  });
+
+  // Extended reading toggles (synced between Mi Carta and Atlas)
+  const extToggles = Array.from(document.querySelectorAll(".extended-mode-toggle"));
+  extToggles.forEach((chk) => {
+    chk.checked = state.extendedMode;
+    chk.addEventListener("change", () => {
+      state.extendedMode = chk.checked;
+      extToggles.forEach((other) => {
+        other.checked = state.extendedMode;
+      });
+      if (state.currentData) {
+        renderBigThreeSection(state.currentData.carta_natal);
+        renderSubpanelHouses(state.currentData.carta_natal);
+        if (state.activeInspector?.type === "planet") renderPlanetInspector(state.activeInspector.data);
+        if (state.activeInspector?.type === "aspect") renderAspectInspector(state.activeInspector.data);
+        if (state.activeInspector?.type === "transit") renderTransitPlanetInspector(state.activeInspector.data);
+      }
+      if (state.lifeCyclesData) renderSubpanelLifeCycles(state.lifeCyclesData);
+      if (state.atlasData) renderAtlasContent();
+      announce(state.extendedMode ? "Explicaciones ampliadas activadas." : "Modo resumen claro activado.");
+    });
+  });
+}
+
 // =========================================================================
 // Bootstrapping
 // =========================================================================
@@ -2284,8 +3277,27 @@ function initForms() {
     timeInput.disabled = unknownChk.checked;
   });
 
-  document.getElementById("input-ciudad").addEventListener("change", () => syncCityCoordinates());
-  document.getElementById("input-ciudad").addEventListener("blur", () => syncCityCoordinates());
+  const cityInput = document.getElementById("input-ciudad");
+  cityInput.addEventListener("input", () => {
+    document.getElementById("input-lat").value = "";
+    document.getElementById("input-lon").value = "";
+    document.getElementById("input-tz").value = "";
+    const st = document.getElementById("ciudad-geocode-status");
+    if (st) st.textContent = "";
+  });
+  cityInput.addEventListener("change", () => syncCityCoordinates());
+  cityInput.addEventListener("blur", () => syncCityCoordinates());
+
+  document.getElementById("btn-geocode-ciudad")?.addEventListener("click", () =>
+    geocodeCityIntoInputs({
+      cityId: "input-ciudad",
+      latId: "input-lat",
+      lonId: "input-lon",
+      tzId: "input-tz",
+      statusId: "ciudad-geocode-status",
+      btnId: "btn-geocode-ciudad",
+    })
+  );
 
   natalForm.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -2311,7 +3323,7 @@ function initForms() {
     calculateFromForm();
   });
 
-  // Coherent "Usar este instante": matches browser TZ to a catalog city, or uses Madrid + Europe/Madrid consistently
+  // Coherent "Usar este instante"
   document.getElementById("btn-now-chart").addEventListener("click", () => {
     const now = new Date();
     const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
@@ -2344,7 +3356,7 @@ function initForms() {
     calculateFromForm();
   });
 
-  // Tarot button
+  // Tarot draw button
   document.getElementById("btn-draw-tarot").addEventListener("click", drawTarotCards);
 
   // Journal form defaults (today -> +7 days)
@@ -2411,11 +3423,14 @@ function initForms() {
     renderJournalView();
   });
 
-  // Glossary search (debounced)
+  // Glossary search (debounced client-side filtering over all 22 entries)
   let searchTimer = null;
-  document.getElementById("glossary-search").addEventListener("input", (e) => {
+  document.getElementById("glossary-search")?.addEventListener("input", (e) => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => loadGlossary(e.target.value), 160);
+    searchTimer = setTimeout(() => {
+      state.glossaryQuery = e.target.value;
+      renderGlossaryEntries();
+    }, 120);
   });
 }
 
@@ -2425,6 +3440,10 @@ async function boot() {
   initSubtabs();
   initAtlasControls();
   initSynastryControls();
+  initTarotControls();
+  initSourcesControls();
+  initEnhancementToggles();
+  initRetrogradeSimulator();
   initSourceDialogDelegation();
   initBackupControls();
   initForms();
@@ -2434,12 +3453,23 @@ async function boot() {
   loadJournalFromStorage();
   renderJournalView();
 
-  // Friendly default values
+  // Friendly default values (including visible coordinates)
   document.getElementById("input-fecha").value = "1990-06-15";
   document.getElementById("input-hora").value = "10:30";
   document.getElementById("input-ciudad").value = "Madrid, España";
+  document.getElementById("input-lat").value = "40.4168";
+  document.getElementById("input-lon").value = "-3.7038";
+  document.getElementById("input-tz").value = "Europe/Madrid";
+
   document.getElementById("syn-a-fecha").value = "1990-06-15";
+  document.getElementById("syn-a-lat").value = "40.4168";
+  document.getElementById("syn-a-lon").value = "-3.7038";
+  document.getElementById("syn-a-tz").value = "Europe/Madrid";
+
   document.getElementById("syn-b-fecha").value = "1992-11-08";
+  document.getElementById("syn-b-lat").value = "-34.6037";
+  document.getElementById("syn-b-lon").value = "-58.3816";
+  document.getElementById("syn-b-tz").value = "America/Argentina/Buenos_Aires";
 
   await Promise.all([
     loadCities(),

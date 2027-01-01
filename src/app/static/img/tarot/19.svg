@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 720" width="480" height="720" role="img" aria-label="Arcano XIX — El Sol">
+  <defs>
+    <radialGradient id="sunBg19" cx="50%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#FFFDF5"/>
+      <stop offset="55%" stop-color="#FAF4E6"/>
+      <stop offset="100%" stop-color="#EFE4D0"/>
+    </radialGradient>
+    <radialGradient id="sunDisc19" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F2CE7E"/>
+      <stop offset="75%" stop-color="#C9923E"/>
+      <stop offset="100%" stop-color="#946326"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="720" fill="url(#sunBg19)"/>
+  <rect x="18" y="18" width="444" height="684" rx="14" fill="none" stroke="#1B2432" stroke-width="2.2"/>
+  <rect x="28" y="28" width="424" height="664" rx="10" fill="none" stroke="#946326" stroke-width="1.2"/>
+  <rect x="38" y="38" width="404" height="644" rx="6" fill="none" stroke="#1B2432" stroke-width="0.9" stroke-opacity="0.45"/>
+
+  <!-- Radiant Classic Almanac Sun (alternating straight & wavy copperplate rays) -->
+  <g transform="translate(240, 260)">
+    <circle cx="0" cy="0" r="158" fill="none" stroke="#946326" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+    <!-- Straight cardinal & intercardinal rays -->
+    <g fill="#946326" stroke="#1B2432" stroke-width="1.3">
+      <polygon points="0,-168 12,-78 -12,-78"/>
+      <polygon points="0,168 12,78 -12,78"/>
+      <polygon points="-168,0 -78,12 -78,-12"/>
+      <polygon points="168,0 78,12 78,-12"/>
+      <polygon points="0,-156 10,-78 -10,-78" transform="rotate(45)"/>
+      <polygon points="0,-156 10,-78 -10,-78" transform="rotate(135)"/>
+      <polygon points="0,-156 10,-78 -10,-78" transform="rotate(225)"/>
+      <polygon points="0,-156 10,-78 -10,-78" transform="rotate(315)"/>
+    </g>
+    <!-- Wavy rays between straight rays -->
+    <g fill="none" stroke="#A54632" stroke-width="2.4" stroke-linecap="round">
+      <path d="M0,-82 Q-8,-105 6,-126 Q14,-142 0,-156" transform="rotate(22.5)"/>
+      <path d="M0,-82 Q-8,-105 6,-126 Q14,-142 0,-156" transform="rotate(67.5)"/>
+      <path d="M0,-82 Q-8,-105 6,-126 Q14,-142 0,-156" transform="rotate(112.5)"/>
+      <path d="M0,-82 Q-8,-105 6,-126 Q14,-142 0,-156" transform="rotate(157.5)"/>
+      <path d="M0,-82 Q-8,-105 6,-126 Q14,-142 0,-156" transform="rotate(202.5)"/>
+      <path d="M0,-82 Q-8,-105 6,-126 Q14,-142 0,-156" transform="rotate(247.5)"/>
+      <path d="M0,-82 Q-8,-105 6,-126 Q14,-142 0,-156" transform="rotate(292.5)"/>
+      <path d="M0,-82 Q-8,-105 6,-126 Q14,-142 0,-156" transform="rotate(337.5)"/>
+    </g>
+
+    <!-- Solar Disc with serene classical face -->
+    <circle cx="0" cy="0" r="78" fill="url(#sunDisc19)" stroke="#1B2432" stroke-width="2.2"/>
+    <circle cx="0" cy="0" r="68" fill="none" stroke="#FAF7F2" stroke-width="1" stroke-opacity="0.65"/>
+    <!-- Calm solar eyes, nose & gentle smile -->
+    <g stroke="#1B2432" fill="none" stroke-width="2" stroke-linecap="round">
+      <path d="M-34,-12 Q-22,-22 -10,-12"/>
+      <circle cx="-22" cy="-10" r="3.5" fill="#1B2432"/>
+      <path d="M10,-12 Q22,-22 34,-12"/>
+      <circle cx="22" cy="-10" r="3.5" fill="#1B2432"/>
+      <path d="M0,-12 L-3,12 L4,14"/>
+      <path d="M-18,28 Q0,40 18,28"/>
+    </g>
+  </g>
+
+  <!-- Low Garden Stone Wall (clarity & warmth) -->
+  <g stroke="#1B2432" stroke-width="1.6">
+    <rect x="38" y="556" width="404" height="126" fill="#FAF7F2"/>
+    <line x1="38" y1="588" x2="442" y2="588" stroke-opacity="0.35"/>
+    <line x1="38" y1="620" x2="442" y2="620" stroke-opacity="0.35"/>
+    <line x1="38" y1="652" x2="442" y2="652" stroke-opacity="0.35"/>
+    <!-- Brick joints -->
+    <line x1="120" y1="556" x2="120" y2="588" stroke-opacity="0.3"/>
+    <line x1="240" y1="556" x2="240" y2="588" stroke-opacity="0.3"/>
+    <line x1="360" y1="556" x2="360" y2="588" stroke-opacity="0.3"/>
+    <line x1="180" y1="588" x2="180" y2="620" stroke-opacity="0.3"/>
+    <line x1="300" y1="588" x2="300" y2="620" stroke-opacity="0.3"/>
+  </g>
+
+  <!-- Four Blooming Sunflowers rising above the wall -->
+  <g stroke="#1B2432" stroke-width="1.5">
+    <!-- Stems & leaves -->
+    <g stroke="#2B624F" stroke-width="4" fill="none">
+      <line x1="108" y1="556" x2="108" y2="498"/>
+      <line x1="196" y1="556" x2="196" y2="478"/>
+      <line x1="284" y1="556" x2="284" y2="478"/>
+      <line x1="372" y1="556" x2="372" y2="498"/>
+    </g>
+    <!-- Sunflower 1 -->
+    <g transform="translate(108, 488)">
+      <circle cx="0" cy="0" r="24" fill="#D4A657" stroke="#946326" stroke-dasharray="6 3"/>
+      <circle cx="0" cy="0" r="12" fill="#946326"/>
+    </g>
+    <!-- Sunflower 2 -->
+    <g transform="translate(196, 466)">
+      <circle cx="0" cy="0" r="28" fill="#D4A657" stroke="#946326" stroke-dasharray="7 3"/>
+      <circle cx="0" cy="0" r="14" fill="#A54632"/>
+    </g>
+    <!-- Sunflower 3 -->
+    <g transform="translate(284, 466)">
+      <circle cx="0" cy="0" r="28" fill="#D4A657" stroke="#946326" stroke-dasharray="7 3"/>
+      <circle cx="0" cy="0" r="14" fill="#A54632"/>
+    </g>
+    <!-- Sunflower 4 -->
+    <g transform="translate(372, 488)">
+      <circle cx="0" cy="0" r="24" fill="#D4A657" stroke="#946326" stroke-dasharray="6 3"/>
+      <circle cx="0" cy="0" r="12" fill="#946326"/>
+    </g>
+  </g>
+
+  <!-- Joyful Banner Ribbon across lower wall -->
+  <path d="M124,616 Q240,582 356,616 L340,644 Q240,614 140,644 Z" fill="#A54632" fill-opacity="0.88" stroke="#1B2432" stroke-width="1.6"/>
+  <circle cx="240" cy="614" r="9" fill="#FAF7F2" stroke="#946326" stroke-width="1.6"/>
+</svg>

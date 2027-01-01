@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 720" width="480" height="720" role="img" aria-label="Arcano XVI — La Torre">
+  <defs>
+    <linearGradient id="sky16" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1B2432"/>
+      <stop offset="55%" stop-color="#244B6E"/>
+      <stop offset="100%" stop-color="#F2EAE0"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="720" fill="#FAF7F2"/>
+  <rect x="38" y="38" width="404" height="644" rx="6" fill="url(#sky16)"/>
+  <rect x="18" y="18" width="444" height="684" rx="14" fill="none" stroke="#1B2432" stroke-width="2.2"/>
+  <rect x="28" y="28" width="424" height="664" rx="10" fill="none" stroke="#946326" stroke-width="1.2"/>
+  <rect x="38" y="38" width="404" height="644" rx="6" fill="none" stroke="#FAF7F2" stroke-width="1" stroke-opacity="0.45"/>
+
+  <!-- Rocky cliff peak -->
+  <polygon points="38,682 118,546 240,518 358,554 442,682" fill="#1B2432" stroke="#946326" stroke-width="1.6"/>
+  <path d="M148,554 L196,620 L234,580 L288,636 L340,564" fill="none" stroke="#FAF7F2" stroke-opacity="0.25" stroke-width="1.4"/>
+
+  <!-- Stone Tower -->
+  <g stroke="#1B2432" stroke-width="2">
+    <polygon points="184,262 296,262 316,548 164,548" fill="#FAF7F2"/>
+    <!-- Masonry lines -->
+    <g stroke="#1B2432" stroke-opacity="0.28" stroke-width="1">
+      <line x1="181" y1="310" x2="299" y2="310"/>
+      <line x1="178" y1="358" x2="302" y2="358"/>
+      <line x1="174" y1="406" x2="306" y2="406"/>
+      <line x1="170" y1="454" x2="310" y2="454"/>
+      <line x1="167" y1="502" x2="313" y2="502"/>
+    </g>
+    <!-- Illuminated windows -->
+    <rect x="228" y="320" width="24" height="44" rx="12" fill="#A54632"/>
+    <rect x="200" y="422" width="18" height="32" rx="9" fill="#946326"/>
+    <rect x="262" y="422" width="18" height="32" rx="9" fill="#946326"/>
+    <!-- Cracks of sudden truth -->
+    <polyline points="246,262 232,302 254,342 236,392" fill="none" stroke="#A54632" stroke-width="2.4"/>
+  </g>
+
+  <!-- Crown lifted off the tower top -->
+  <g transform="translate(268, 210) rotate(24)" stroke="#1B2432" stroke-width="1.8" fill="#D4A657">
+    <path d="M-54,20 L-44,-14 L-18,4 L0,-24 L18,4 L44,-14 L54,20 Z"/>
+    <rect x="-56" y="18" width="112" height="12" rx="2" fill="#946326"/>
+  </g>
+
+  <!-- Lightning bolt of sudden illumination from upper left -->
+  <polygon points="72,62 178,136 146,154 246,246 176,184 206,164 102,94" fill="#FAF7F2" stroke="#D4A657" stroke-width="2.2"/>
+
+  <!-- Golden sparks / yod droplets of awakening falling symmetrically -->
+  <g fill="#D4A657" stroke="#FAF7F2" stroke-width="0.9">
+    <path d="M116,258 Q122,272 116,282 Q110,272 116,258 Z"/>
+    <path d="M142,324 Q148,338 142,348 Q136,338 142,324 Z"/>
+    <path d="M108,396 Q114,410 108,420 Q102,410 108,396 Z"/>
+    <path d="M364,258 Q370,272 364,282 Q358,272 364,258 Z"/>
+    <path d="M342,334 Q348,348 342,358 Q336,348 342,334 Z"/>
+    <path d="M378,404 Q384,418 378,428 Q372,418 378,404 Z"/>
+    <path d="M132,468 Q138,482 132,492 Q126,482 132,468 Z"/>
+    <path d="M356,474 Q362,488 356,498 Q350,488 356,474 Z"/>
+  </g>
+</svg>

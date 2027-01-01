@@ -17,13 +17,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src.core.astro_engine import (
+    calculate_life_cycles,
     calculate_living_almanac,
     calculate_natal_chart,
     calculate_personal_transits,
     calculate_sky_today,
     calculate_synastry,
 )
-from src.core.cities import find_city, search_cities
+from src.core.cities import geocode_city, search_cities
 from src.core.db import (
     create_prediction,
     create_profile,
@@ -37,8 +38,8 @@ from src.core.db import (
 )
 from src.core.knowledge_base import get_atlas_catalog, get_glossary
 from src.core.schools_engine import calculate_chinese_bazi, calculate_vedic_jyotish
-from src.core.sources import get_source, list_sources
-from src.core.tarot_data import draw_tarot
+from src.core.sources import get_source, list_sources, resolve_sources
+from src.core.tarot_data import draw_tarot, list_all_major_arcana
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -49,7 +50,7 @@ app = FastAPI(
         "Aplicación web personal para personas no especialistas con cálculos astronómicos "
         "verificables (Swiss Ephemeris) y explicaciones astrológicas con fuentes claras."
     ),
-    version="1.0.0",
+    version="2.0.0",
 )
 
 init_db()
@@ -129,25 +130,27 @@ def _resolve_location(
     lon: float | None,
     tz_name: str | None,
 ) -> tuple[str, float, float, str]:
-    """Resolve city coordinates and timezone honestly without silent fallback to Madrid."""
+    """Resolve city coordinates and timezone via manual coords, local catalog, or global Open-Meteo geocoding."""
     clean_city = (ciudad or "").strip()
     if lat is not None and lon is not None and tz_name:
         return clean_city or f"{lat:.4f}, {lon:.4f}", lat, lon, tz_name.strip()
 
-    matched = find_city(clean_city) if clean_city else None
+    matched = geocode_city(clean_city) if clean_city else None
     if matched:
         resolved_lat = matched["lat"] if lat is None else lat
         resolved_lon = matched["lon"] if lon is None else lon
         resolved_tz = (tz_name or "").strip() or matched["tz"]
-        resolved_city = f"{matched['name']}, {matched['country']}"
+        resolved_city = matched.get("display_name") or (
+            f"{matched['name']}, {matched['country']}" if matched.get("country") else matched["name"]
+        )
         return resolved_city, resolved_lat, resolved_lon, resolved_tz
 
     raise HTTPException(
         status_code=400,
         detail=(
-            f"No encontramos la ciudad '{clean_city or '(vacía)'}' en nuestro catálogo. "
-            "Elige una ciudad del listado sugerido o indica latitud, longitud y zona horaria "
-            "en «Ajustes manuales»."
+            f"No encontramos la ciudad '{clean_city or '(vacía)'}' ni en el catálogo local ni en la "
+            "geocodificación global. Verifica el nombre o ingresa latitud, longitud y zona horaria "
+            "directamente en «Coordenadas y zona horaria»."
         ),
     )
 
@@ -158,7 +161,7 @@ def _resolve_location(
 def serve_index():
     index_path = STATIC_DIR / "index.html"
     if not index_path.exists():
-        return {"status": "ok", "proyecto": "AstroLab Open", "version": "1.0.0"}
+        return {"status": "ok", "proyecto": "AstroLab Open", "version": "2.0.0"}
     return FileResponse(index_path)
 
 
@@ -180,7 +183,7 @@ def health():
     return {
         "status": "ok",
         "proyecto": "AstroLab Open",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "efemerides": "Swiss Ephemeris (pyswisseph)",
     }
 
@@ -188,6 +191,20 @@ def health():
 @app.get("/api/ciudades")
 def get_ciudades(q: str = Query(default="", max_length=80), limit: int = Query(default=15, ge=1, le=80)):
     return {"ciudades": search_cities(q, limit=limit)}
+
+
+@app.get("/api/geocodificar")
+def geocodificar_ciudad(q: str = Query(..., min_length=2, max_length=120)):
+    result = geocode_city(q)
+    if not result:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"No encontramos coordenadas para '{q.strip()}'. "
+                "Prueba añadir el país (ej. 'Tandil, Argentina') o introduce latitud, longitud y zona horaria manualmente."
+            ),
+        )
+    return {"encontrado": True, "ciudad": result, **result}
 
 
 @app.post("/api/carta")
@@ -300,6 +317,59 @@ def calcular_sinastria(req: SynastryRequest):
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/ciclos-vitales")
+def calcular_ciclos_vitales(req: CartaRequest):
+    fecha = req.fecha
+    hora = req.hora
+    tz_name = req.timezone
+    lat = req.lat
+    lon = req.lon
+    ciudad = req.ciudad
+
+    if not fecha and req.anio and req.mes and req.dia:
+        fecha = f"{req.anio:04d}-{req.mes:02d}-{req.dia:02d}"
+        if req.hora_utc is not None:
+            h = int(req.hora_utc) % 24
+            m = int(round((req.hora_utc - int(req.hora_utc)) * 60)) % 60
+            hora = f"{h:02d}:{m:02d}"
+        tz_name = tz_name or "UTC"
+
+    if not fecha:
+        raise HTTPException(status_code=400, detail="Debes indicar una fecha de nacimiento (AAAA-MM-DD).")
+
+    ciudad, lat, lon, tz_name = _resolve_location(ciudad, lat, lon, tz_name)
+
+    try:
+        natal = calculate_natal_chart(
+            date_str=fecha,
+            time_str=hora,
+            lat=lat,
+            lon=lon,
+            tz_name=tz_name,
+            city_name=ciudad,
+            house_system=req.sistema_casas,
+            time_unknown=req.hora_desconocida,
+        )
+        return calculate_life_cycles(natal)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/tarot/galeria")
+def obtener_tarot_galeria():
+    cartas = list_all_major_arcana()
+    return {
+        "total": len(cartas),
+        "deck": "Arcanos Mayores (Tradición Rider-Waite-Smith)",
+        "approach_note": (
+            "Galería completa de los 22 Arcanos Mayores ilustrados como lenguaje simbólico reflexivo "
+            "(Waite & Pamela Colman Smith, 1910; Rachel Pollack, 1980; Jodorowsky & Costa, 2004)."
+        ),
+        "cartas": cartas,
+        "sources": resolve_sources(["WAI-1910", "POL-1980", "JOD-2004", "EPIST-FORER"]),
+    }
 
 
 @app.get("/api/tarot/{cantidad}")

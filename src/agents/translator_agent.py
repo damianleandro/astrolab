@@ -1,6 +1,7 @@
-"""Agente de traducción técnica EN -> ES corregido (inicialización perezosa y validación JSON).
+"""Agente de traducción técnica EN -> ES (inicialización perezosa, API Interactions y validación JSON).
 
-Corrige los fallos del prototipo original:
+Características:
+- Usa la API moderna `client.interactions.create(...)` con el modelo `gemini-helium` (`google-genai` >= 3.8.0).
 - No instancia `genai.Client()` al importar el módulo (evita crasheos sin API key).
 - Limpia bloques markdown (```json ... ```) y valida JSON antes de escribir a disco.
 - Permite traducir por lotes sin truncar el mazo completo a solo 5 cartas.
@@ -12,6 +13,8 @@ import json
 import os
 import re
 from pathlib import Path
+
+DEFAULT_MODEL = "gemini-helium"
 
 SYSTEM_PROMPT = """
 Eres un traductor especializado en astrología (occidental, helenística, védica y china)
@@ -40,16 +43,18 @@ def _get_client():
     return genai.Client(api_key=api_key)
 
 
-def translate_payload(payload: str | dict) -> str | dict:
-    """Translate text or JSON dict from English to Spanish, validating JSON output."""
+def translate_payload(payload: str | dict, model: str = DEFAULT_MODEL) -> str | dict:
+    """Translate text or JSON dict from English to Spanish via Gemini Interactions API."""
     client = _get_client()
     is_dict = isinstance(payload, dict)
     content = json.dumps(payload, ensure_ascii=False) if is_dict else payload
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=[SYSTEM_PROMPT, f"Traduce al español:\n{content}"],
+    interaction = client.interactions.create(
+        model=model,
+        system_instruction=SYSTEM_PROMPT.strip(),
+        input=f"Traduce al español:\n{content}",
+        store=False,
     )
-    raw_text = (response.text or "").strip()
+    raw_text = (interaction.output_text or "").strip()
     if is_dict:
         cleaned = _strip_code_fences(raw_text)
         return json.loads(cleaned)

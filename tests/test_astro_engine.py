@@ -159,13 +159,21 @@ def test_living_almanac_lunations_ingresses_and_pillars():
     assert all(asp["orb"] <= 3.5 for asp in almanac["sky_aspects"])
 
 
-def test_atlas_and_glossary_reference_all_13_sources():
+def test_atlas_and_glossary_reference_all_22_sources():
     all_source_ids = set(SOURCES.keys())
-    assert len(all_source_ids) == 13
+    assert len(all_source_ids) == 22
 
     glossary = get_glossary()
+    assert len(glossary) == 22
     glossary_sources = {sid for entry in glossary for sid in entry["sources"]}
     assert glossary_sources == all_source_ids
+    assert all(entry.get("deep_explanation") and entry.get("concrete_example") for entry in glossary)
+
+    video_slugs = {entry["slug"] for entry in glossary if entry.get("video")}
+    assert {"ecliptica", "tropical-sidereo", "historia-zodiaco", "retrogrado", "nodos-lunares"}.issubset(video_slugs)
+    retro_entry = next(e for e in glossary if e["slug"] == "retrogrado")
+    assert retro_entry["video"]["youtube_id"]
+    assert len(retro_entry.get("extra_videos", [])) >= 1
 
     atlas = get_atlas_catalog()
     assert len(atlas["signs"]) == 12
@@ -173,19 +181,28 @@ def test_atlas_and_glossary_reference_all_13_sources():
     assert len(atlas["houses"]) == 12
     assert len(atlas["aspects"]) == 5
     assert len(atlas["beginner_guide"]) == 3
+    assert len(atlas["life_cycles"]) == 3
 
     atlas_sources = set()
     for s in atlas["signs"]:
         atlas_sources.update(s["sources"])
         assert s["classical_vs_modern"]
+        assert s["extended_meaning"]
     for p in atlas["planets"]:
         atlas_sources.update(p["sources"])
+        assert p["extended_meaning"]
+        assert p["retrograde_natal_vs_transit"]
     for h in atlas["houses"]:
         atlas_sources.update(h["sources"])
+        assert h["extended_meaning"]
     for a in atlas["aspects"]:
         atlas_sources.update(a["sources"])
+        assert a["extended_meaning"]
+        assert a["example"]
     for step in atlas["beginner_guide"]:
         atlas_sources.update(step["sources"])
+    for cyc in atlas["life_cycles"]:
+        atlas_sources.update(cyc["sources"])
     assert atlas_sources == all_source_ids
 
 
@@ -210,7 +227,35 @@ def test_synastry_unknown_time_moon_approximation_and_no_percentage():
     assert all("±6°" in (item["moon_note"] or "") for item in moon_b_aspects)
 
 
-def test_sky_today_and_tarot_and_sources():
+def test_life_cycles_saturn_jupiter_and_nodes_returns():
+    from src.core.astro_engine import calculate_life_cycles
+
+    chart = calculate_natal_chart("1990-06-15", "10:30", 40.4168, -3.7038, "Europe/Madrid", "Madrid, España")
+    cycles = calculate_life_cycles(chart)
+
+    saturn_returns = cycles["cycles"]["saturno"]["returns"]
+    assert len(saturn_returns) == 2
+    assert 28.0 <= saturn_returns[0]["age_years"] <= 30.5
+    assert 57.5 <= saturn_returns[1]["age_years"] <= 60.5
+    assert saturn_returns[0]["primary_date"].startswith("2020-")
+
+    jupiter = cycles["cycles"]["jupiter"]
+    assert len(jupiter["returns"]) >= 5
+    assert jupiter["highlighted_return"] is not None
+    assert 11.0 <= jupiter["returns"][0]["age_years"] <= 12.8
+
+    nodes = cycles["cycles"]["nodos_lunares"]
+    assert len(nodes["returns"]) >= 3
+    assert 17.8 <= nodes["returns"][0]["age_years"] <= 19.5
+
+    source_ids = {s["id"] for s in cycles["sources"]}
+    assert {"SWISS", "IAU-NASA", "GRE-1976", "HAN-1976", "BRA-1992"}.issubset(source_ids)
+
+
+def test_sky_today_and_tarot_artwork_and_sources():
+    from pathlib import Path
+    from src.core.tarot_data import TAROT_IMG_DIR, list_all_major_arcana
+
     sky = calculate_sky_today("Europe/Madrid")
     assert len(sky["planets"]) == 11
     assert 0.0 <= sky["moon_phase"]["illumination_pct"] <= 100.0
@@ -218,4 +263,21 @@ def test_sky_today_and_tarot_and_sources():
     tarot = draw_tarot(3, allow_reversed=False)
     assert len(tarot["cards"]) == 3
     assert all(not c["is_reversed"] for c in tarot["cards"])
-    assert len(list_sources()) == 13
+    assert all(c["image_url"].startswith("/static/img/tarot/") and c["artwork_source"] for c in tarot["cards"])
+
+    gallery = list_all_major_arcana()
+    assert len(gallery) == 22
+    for card in gallery:
+        num = card["number"]
+        filename = Path(card["image_url"]).name
+        assert (TAROT_IMG_DIR / filename).exists(), f"Missing artwork file for arcana {num}: {filename}"
+        if num <= 10:
+            assert card["image_url"].endswith(".webp")
+            assert card["artwork_source"] == "Nano Banana 3 (Gemini)"
+        else:
+            assert card["image_url"].endswith(".svg")
+            assert card["artwork_source"] == "Grabado vectorial AstroLab"
+        assert card["extended_meaning"]
+        assert card["light_and_shadow"]["light"] and card["light_and_shadow"]["shadow"]
+
+    assert len(list_sources()) == 22

@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 720" width="480" height="720" role="img" aria-label="Arcano XVII — La Estrella">
+  <defs>
+    <linearGradient id="sky17" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#244B6E" stop-opacity="0.22"/>
+      <stop offset="58%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#EFE7D8"/>
+    </linearGradient>
+    <radialGradient id="starGlow17" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#D4A657" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#FAF7F2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="720" fill="url(#sky17)"/>
+  <rect x="18" y="18" width="444" height="684" rx="14" fill="none" stroke="#1B2432" stroke-width="2.2"/>
+  <rect x="28" y="28" width="424" height="664" rx="10" fill="none" stroke="#946326" stroke-width="1.2"/>
+  <rect x="38" y="38" width="404" height="644" rx="6" fill="none" stroke="#1B2432" stroke-width="0.9" stroke-opacity="0.45"/>
+
+  <!-- Central 8-pointed Star of Hope -->
+  <circle cx="240" cy="212" r="118" fill="url(#starGlow17)"/>
+  <g transform="translate(240, 212)" stroke="#1B2432" stroke-width="1.6">
+    <!-- Secondary diagonal rays -->
+    <polygon points="0,-62 14,-14 62,0 14,14 0,62 -14,14 -62,0 -14,-14" transform="rotate(45)" fill="#FAF7F2" stroke="#946326" stroke-width="1.5"/>
+    <!-- Primary 4 cardinal rays -->
+    <polygon points="0,-88 18,-18 88,0 18,18 0,88 -18,18 -88,0 -18,-18" fill="#D4A657"/>
+    <circle cx="0" cy="0" r="11" fill="#FAF7F2"/>
+    <circle cx="0" cy="0" r="4.5" fill="#946326"/>
+  </g>
+
+  <!-- Seven smaller 8-pointed stars framing the central star (Rider-Waite iconography) -->
+  <g fill="#244B6E" stroke="#946326" stroke-width="1">
+    <g transform="translate(110, 128) scale(0.32)">
+      <polygon points="0,-60 14,-14 60,0 14,14 0,60 -14,14 -60,0 -14,-14"/>
+    </g>
+    <g transform="translate(370, 128) scale(0.32)">
+      <polygon points="0,-60 14,-14 60,0 14,14 0,60 -14,14 -60,0 -14,-14"/>
+    </g>
+    <g transform="translate(92, 224) scale(0.28)">
+      <polygon points="0,-60 14,-14 60,0 14,14 0,60 -14,14 -60,0 -14,-14"/>
+    </g>
+    <g transform="translate(388, 224) scale(0.28)">
+      <polygon points="0,-60 14,-14 60,0 14,14 0,60 -14,14 -60,0 -14,-14"/>
+    </g>
+    <g transform="translate(128, 310) scale(0.26)">
+      <polygon points="0,-60 14,-14 60,0 14,14 0,60 -14,14 -60,0 -14,-14"/>
+    </g>
+    <g transform="translate(352, 310) scale(0.26)">
+      <polygon points="0,-60 14,-14 60,0 14,14 0,60 -14,14 -60,0 -14,-14"/>
+    </g>
+    <g transform="translate(240, 88) scale(0.30)">
+      <polygon points="0,-60 14,-14 60,0 14,14 0,60 -14,14 -60,0 -14,-14"/>
+    </g>
+  </g>
+
+  <!-- Gentle hills and calm horizon -->
+  <path d="M38,480 Q140,446 240,470 Q340,492 442,460 L442,682 L38,682 Z" fill="#2B624F" fill-opacity="0.11" stroke="#1B2432" stroke-width="1.3"/>
+  <!-- Tree of calm on right hill with small bird silhouette -->
+  <g stroke="#1B2432" stroke-width="1.4" fill="#2B624F" fill-opacity="0.4">
+    <line x1="376" y1="472" x2="376" y2="412" stroke-width="2.2"/>
+    <circle cx="376" cy="396" r="24"/>
+    <circle cx="358" cy="408" r="14"/>
+    <circle cx="394" cy="408" r="14"/>
+  </g>
+
+  <!-- Two terracotta/brass amphorae pouring 5 streams of water onto pool and land -->
+  <g stroke="#1B2432" stroke-width="1.8">
+    <!-- Left amphora (pours into still pool) -->
+    <g transform="translate(154, 424) rotate(32)">
+      <path d="M-12,-28 L12,-28 L10,-14 C24,-4 24,22 0,34 C-24,22 -24,-4 -10,-14 Z" fill="#A54632" fill-opacity="0.82"/>
+      <ellipse cx="0" cy="-28" rx="12" ry="4" fill="#FAF7F2"/>
+    </g>
+    <!-- Right amphora (pours onto earth) -->
+    <g transform="translate(326, 424) rotate(-32)">
+      <path d="M-12,-28 L12,-28 L10,-14 C24,-4 24,22 0,34 C-24,22 -24,-4 -10,-14 Z" fill="#946326" fill-opacity="0.82"/>
+      <ellipse cx="0" cy="-28" rx="12" ry="4" fill="#FAF7F2"/>
+    </g>
+  </g>
+
+  <!-- Water streams & serene reflective pool -->
+  <g fill="none" stroke="#244B6E" stroke-linecap="round">
+    <path d="M168,402 Q204,448 196,552" stroke-width="4"/>
+    <path d="M174,404 Q216,456 218,554" stroke-width="2.2" stroke-opacity="0.7"/>
+    <path d="M312,402 Q278,448 286,552" stroke-width="4"/>
+    <path d="M306,404 Q264,458 262,554" stroke-width="2.2" stroke-opacity="0.7"/>
+  </g>
+
+  <!-- Calm pool of water with concentric starlight ripples -->
+  <ellipse cx="240" cy="596" rx="164" ry="56" fill="#244B6E" fill-opacity="0.16" stroke="#244B6E" stroke-width="1.6"/>
+  <ellipse cx="240" cy="596" rx="112" ry="34" fill="none" stroke="#244B6E" stroke-width="1.1" stroke-dasharray="6 4"/>
+  <ellipse cx="240" cy="596" rx="56" ry="15" fill="none" stroke="#946326" stroke-width="1.2"/>
+  <path d="M240,574 L244,592 L262,596 L244,600 L240,618 L236,600 L218,596 L236,592 Z" fill="#D4A657"/>
+</svg>

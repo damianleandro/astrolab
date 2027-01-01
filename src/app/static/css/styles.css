@@ -232,6 +232,8 @@ code, .mono {
   overflow-x: auto;
   scrollbar-width: none;
   min-width: 0;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
 }
 
 .primary-nav::-webkit-scrollbar {
@@ -242,7 +244,7 @@ code, .mono {
   list-style: none;
   display: flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.14rem;
   margin: 0;
   padding: 4px 2px;
 }
@@ -254,14 +256,15 @@ code, .mono {
   background: transparent;
   color: var(--ink-secondary);
   font: inherit;
-  font-size: 0.86rem;
+  font-size: 0.83rem;
   font-weight: 500;
-  padding: 0.45rem 0.68rem;
+  padding: 0.42rem 0.56rem;
   min-height: 40px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  scroll-snap-align: start;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
@@ -1850,6 +1853,539 @@ tbody tr.clickable-row:hover {
   }
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   AstroLab v2.0 Components: Geocode, Visible Coords, Switches, Bi-Wheel,
+   Clickable Glossary Pills, Life Cycles, Retrograde Simulator,
+   Glossary Videos, Tarot Illustrated Cards & Gallery, Filter Chips
+   ========================================================================== */
+.city-input-row {
+  display: flex;
+  gap: 0.55rem;
+  align-items: stretch;
+}
+
+.city-input-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.city-input-row .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.geocode-status {
+  font-size: 0.8rem;
+  color: var(--accent-sage);
+  font-weight: 500;
+  min-height: 1.15em;
+}
+
+.geocode-status.is-error {
+  color: var(--accent-terracotta);
+}
+
+.coords-fieldset {
+  margin: 1.15rem 0 0;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+
+.coords-fieldset legend {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  padding: 0 0.45rem;
+}
+
+.coords-inline-box {
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+}
+
+.coords-mini-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+/* Accessible Switch Control (Modern Web Guidance <input type="checkbox" switch>) */
+.switch-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.switch-control input[type="checkbox"][switch] {
+  accent-color: var(--accent-brass);
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+}
+
+.wheel-controls-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.biwheel-toggle-wrap {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.dot-transit::before {
+  background: var(--accent-sage);
+  outline: 1.5px dashed var(--accent-slate);
+  outline-offset: 1px;
+}
+
+/* Clickable Retrograde & Dignity Pills -> Glossary deep link */
+button.pill-link {
+  appearance: none;
+  font: inherit;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+button.pill-link.retro-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-color: color-mix(in srgb, var(--accent-terracotta) 35%, transparent);
+}
+
+button.pill-link.retro-pill:hover {
+  background: var(--accent-terracotta);
+  color: #ffffff;
+}
+
+button.pill-link.dignity-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.18rem 0.58rem;
+  border-color: var(--border-subtle);
+}
+
+button.pill-link.dignity-pill:hover {
+  background: var(--accent-brass-soft);
+  border-color: var(--accent-brass);
+  color: var(--accent-brass);
+}
+
+/* Extended reading callout boxes */
+.extended-box {
+  margin-top: 0.75rem;
+  padding: 0.8rem 0.95rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  border-left: 3px solid var(--accent-brass);
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+}
+
+.extended-box h4,
+.example-callout h4 {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--accent-brass);
+  margin: 0 0 0.3rem;
+}
+
+.example-callout {
+  margin-top: 0.75rem;
+  padding: 0.8rem 0.95rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-sage-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-sage) 25%, transparent);
+  font-size: 0.87rem;
+  color: var(--ink-primary);
+}
+
+.example-callout h4 {
+  color: var(--accent-sage);
+}
+
+/* Life Cycles Subtab */
+.cycles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 1.15rem;
+}
+
+.cycle-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-top: 3px solid var(--accent-brass);
+  border-radius: var(--radius-md);
+  padding: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.cycle-return-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.4rem 0;
+}
+
+.cycle-return-row {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.8rem;
+  font-size: 0.86rem;
+}
+
+.cycle-return-row.is-active {
+  border-color: var(--accent-brass);
+  background: var(--accent-brass-soft);
+}
+
+.cycle-status-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+}
+
+.cycle-status-pasado { background: var(--bg-inset); color: var(--ink-muted); }
+.cycle-status-activo { background: var(--accent-terracotta-soft); color: var(--accent-terracotta); }
+.cycle-status-proximo { background: var(--accent-sage-soft); color: var(--accent-sage); }
+
+/* Retrograde Orbital Simulator */
+.retro-sim-card {
+  border-left: 4px solid var(--accent-slate);
+}
+
+.sim-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sim-mode-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  padding: 0.38rem 0.72rem;
+  min-height: 34px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.sim-mode-btn[aria-pressed="true"] {
+  background: var(--bg-surface);
+  color: var(--accent-brass);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.retro-sim-stage {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem;
+  overflow: hidden;
+}
+
+.retro-sim-stage svg {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.sim-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.sim-status-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.sim-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+/* Dedicated Glossary rich cards + lazy YouTube embeds + highlight pulse */
+.glossary-grid {
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+}
+
+.glossary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  scroll-margin-top: 5.5rem;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.glossary-item.is-highlighted {
+  border-color: var(--accent-brass);
+  box-shadow: 0 0 0 3px var(--accent-brass-soft), var(--shadow-card);
+}
+
+.glossary-deep p {
+  font-size: 0.89rem;
+  color: var(--ink-secondary);
+  margin-bottom: 0.55rem;
+}
+
+.glossary-deep p:last-child {
+  margin-bottom: 0;
+}
+
+.glossary-video-box {
+  margin-top: 0.65rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.video-embed-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #131820;
+  margin-bottom: 0.5rem;
+}
+
+.video-embed-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.video-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+}
+
+/* Filter chips (Glossary & Sources) */
+.filter-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.filter-chip {
+  appearance: none;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.36rem 0.78rem;
+  min-height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.filter-chip:hover {
+  border-color: var(--accent-brass);
+  color: var(--ink-primary);
+}
+
+.filter-chip[aria-pressed="true"] {
+  background: var(--accent-brass);
+  border-color: var(--accent-brass);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .filter-chip[aria-pressed="true"] {
+  color: #131820;
+}
+
+/* Illustrated Tarot Cards, Reversed 180deg flip & 22-Arcana Gallery */
+.tarot-subtab-bar {
+  display: inline-flex;
+  margin-bottom: 1.15rem;
+}
+
+.tarot-tab-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  padding: 0.48rem 0.95rem;
+  min-height: 38px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.tarot-tab-btn[aria-selected="true"] {
+  background: var(--bg-surface);
+  color: var(--accent-brass);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.tarot-art-frame {
+  width: 100%;
+  max-width: 240px;
+  aspect-ratio: 2 / 3;
+  margin: 0.45rem auto 0.85rem;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-inset);
+  box-shadow: 0 6px 18px rgba(27, 36, 50, 0.12);
+}
+
+.tarot-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.5s ease;
+}
+
+.tarot-art-img.is-reversed {
+  transform: rotate(180deg);
+}
+
+.tarot-art-credit {
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  margin: -0.55rem 0 0.65rem;
+}
+
+.light-shadow-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0.65rem 0;
+}
+
+.ls-box {
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.83rem;
+}
+
+.ls-light {
+  background: var(--accent-sage-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-sage) 24%, transparent);
+}
+
+.ls-shadow {
+  background: var(--accent-terracotta-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-terracotta) 24%, transparent);
+}
+
+.tarot-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.tarot-gallery-tile {
+  appearance: none;
+  font: inherit;
+  text-align: left;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.75rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.tarot-gallery-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-brass);
+}
+
+.tarot-gallery-tile .tarot-art-frame {
+  max-width: 100%;
+  margin: 0;
+}
+
+.tarot-detail-dialog {
+  max-width: 680px;
+}
+
+.tarot-dialog-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 680px) {
+  .city-input-row {
+    flex-direction: column;
+  }
+  .wheel-controls-stack {
+    align-items: flex-start;
+  }
+  .light-shadow-grid,
+  .tarot-dialog-layout {
+    grid-template-columns: 1fr;
   }
 }
 

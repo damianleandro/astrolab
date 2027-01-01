@@ -1,37 +1,35 @@
-# AstroLab — Atlas Astrológico Personal Vivo
+# AstroLab (`astrolab.cloud.run`) — Atlas Astrológico Personal Vivo
 
-Aplicación web personal y abierta diseñada para **personas no especialistas** que combina **efemérides astronómicas verificables** (Swiss Ephemeris · efemérides analíticas Moshier calibradas contra NASA JPL DE404/DE431) con **explicaciones claras en español y 13 fuentes primarias citadas explícitamente**.
+Aplicación web personal y abierta diseñada para **personas no especialistas**, que combina **efemérides astronómicas verificables** (Swiss Ephemeris · efemérides analíticas Moshier calibradas contra NASA JPL DE404/DE431) con **explicaciones amplias en español claro y 22 fuentes primarias citadas explícitamente**.
 
-## Funcionalidades principales
+- **Web pública en vivo:** https://astrolab.cloud.run
+- **Repositorio:** https://github.com/damianleandro/astrolab
 
-1. **Almanaque Vivo Permanente (Hoy y próximos 30 días)**: temporada solar en curso con enfoque clásico vs. moderno, fase lunar iluminada, retrogradaciones activas explicadas sin mitos, lunaciones exactas (Luna Nueva y Luna Llena), ingresos planetarios (detectando reingresos retrógrados), estaciones retrógradas/directas y aspectos del cielo hoy.
-2. **Carta Natal Interactiva (Occidental Tropical)**: rueda astral SVG con glifos monocromos clicables, lectura guiada de *Los Tres Grandes* (Sol, Luna, Ascendente), Medio Cielo, dignidades esenciales clásicas (Ptolomeo / William Lilly), casas **Signos Enteros (Helenístico)** y **Placidus** (con respaldo automático en latitudes polares), balance de elementos/modalidades, secta diurna/nocturna, tránsitos personales y manejo honesto de hora desconocida.
-3. **Atlas Enciclopédico Permanente**: consulta libre de los 12 signos, 11 planetas, 12 casas y 5 aspectos con contraste *Tradición Clásica vs. Astrología Psicológica Moderna*, sin necesidad de calcular una carta previa.
-4. **Sinastría Educativa**: compara dos cartas o perfiles guardados con aspectos cruzados de orbe estricto, filtro de aspectos generacionales y afinidad elemental, sin porcentajes deterministas y con preguntas constructivas de diálogo.
-5. **Comparador Multi-Escuela**: Astrología **Védica (Jyotish Sidéreo · Ayanamsa Lahiri + 27 Nakshatras)** y **China (BaZi · Cuatro Pilares con términos solares Jieqi + Maestro del Día + Wu Xing)**.
-6. **Tarot Reflexivo**: los 22 Arcanos Mayores completos en español basados en A. E. Waite y Pamela Colman Smith (1910).
-7. **Ficha Imprimible / PDF y Copiar Resumen con Citas**: hoja `@media print` editorial y exportación en Markdown con bibliografía completa.
-8. **Uso Personal Privado y Diario de Verificación**: guía inicial en 3 pasos, perfiles y diario con **grupo de control aleatorio** (anti-efecto Barnum/Forer) guardados de forma privada en `localStorage` con exportación/importación JSON (y respaldo SQLite local).
+## Novedades principales (v2.0)
 
-## Agentes del proyecto
+- **Ciudad libre con geocodificación global y coordenadas directas (`GET /api/geocodificar`):** escribe cualquier ciudad del mundo (con respaldo global Open-Meteo sin API key) o introduce directamente Latitud, Longitud y Zona horaria IANA.
+- **Glosario dedicado con ejemplos cotidianos, videos verificados y Simulador Retrógrado animado:** 22 fichas profundas con videos educativos en español (`youtube-nocookie.com`), diagrama SVG orbital animado que demuestra por qué los planetas parecen retrogradar, y badges clicables (`℞ Retrógrado`, `Peregrino`, `Exaltación`…) desde tu carta natal.
+- **Tarot Reflexivo ilustrado (22/22 Arcanos Mayores + Galería):** 11 láminas generadas por nuestro agente creativo con **Nano Banana 3** (`src/agents/tarot_artist_agent.py`, `00.webp`–`10.webp`) + 11 grabados vectoriales celestes a juego (`11.svg`–`21.svg`, actualizables a `.webp` ejecutando el agente con clave Paid Tier), rotación visual en cartas invertidas, *Luz y Sombra* y Galería completa (`GET /api/tarot/galeria`).
+- **Calculadora de Retornos y Ciclos Vitales (`POST /api/ciclos-vitales`):** fechas exactas por bisección de tu Retorno de Saturno, Retorno de Júpiter y Retorno de Nodos Lunares.
+- **Rueda Natal Bi-Wheel + Modo de Lectura Ampliada:** superpone los tránsitos reales de hoy sobre el anillo exterior de tu rueda natal y alterna entre resumen claro y explicación ampliada con historia, psicología y ejemplos.
+- **Biblioteca viva de 22 fuentes primarias filtrable por epistemología:** abarca desde Claudio Ptolomeo, Doroteo de Sidón, Vettius Valens, Al-Biruni, Johannes Kepler y William Lilly hasta Dane Rudhyar, Stephen Arroyo, Robert Hand, Liz Greene, Howard Sasportas, Bernadette Brady, Demetra George, Rachel Pollack, Alejandro Jodorowsky, *BPHS*, *Ziping BaZi*, IAU/NASA y Forer/Carlson.
 
-Configurados en [`antigravity.config.yaml`](antigravity.config.yaml):
-- **`astro-redactor`**: redacción editorial clara basada en las 13 fuentes primarias.
-- **`astro-analista`**: auditoría astronómica, bibliográfica, epistemológica y de privacidad.
-- **`astro-desarrollador`**: desarrollo full-stack FastAPI/Swiss Ephemeris, frontend accesible y pruebas.
+## Equipo de 5 agentes (`antigravity.config.yaml`)
 
-## Ejecución local
+- **`astro-redactor`**: redacción editorial profunda y las 22 fuentes primarias.
+- **`astro-analista`**: rigor astronómico, cobertura bibliográfica y pensamiento crítico.
+- **`astro-desarrollador`**: núcleo FastAPI/Swiss Ephemeris y frontend editorial accesible.
+- **`astro-tarot-artista`**: agente `/gemini-api-dev` + Nano Banana para generar las 22 cartas del Tarot (`src/agents/tarot_artist_agent.py`).
+- **`astro-arquitecto-mejoras`**: auditoría crítica de cada versión e implementación de mejoras evolutivas.
+
+## Ejecución local y pruebas
 
 ```bash
 pip install -r requirements.txt
 python3 init_db.py
-uvicorn src.app.main:app --reload
+python3 main.py
 ```
-
-Pruebas:
 
 ```bash
 pytest -v
 ```
-
-Análisis destructivo y constructivo completo en [`docs/ANALISIS_PROYECTO.md`](docs/ANALISIS_PROYECTO.md).

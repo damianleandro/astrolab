@@ -5,11 +5,11 @@ lunaciones e ingresos planetarios, lecturas constructivas de sinastría por
 elementos y los pilares editoriales permanentes del almanaque diario.
 
 Principios editoriales:
-1. Toda afirmación se apoya en el catálogo de 13 fuentes primarias registradas
-   en `src.core.sources` y resuelve sus citas mediante `resolve_sources(...)`.
+1. Toda afirmación se apoya en el catálogo de 22 fuentes primarias y académicas
+   registradas en `src.core.sources` y resuelve sus citas mediante `resolve_sources(...)`.
 2. Se distingue siempre con transparencia entre el hecho astronómico verificable
-   (efemérides JPL DE431 / Swiss Ephemeris) y la lectura simbólica o psicológica
-   de cada tradición.
+   (efemérides JPL DE431 / Swiss Ephemeris y estándares IAU/NASA) y la lectura simbólica
+   o psicológica de cada tradición.
 3. Enfoque humanista, práctico y no fatalista: las cartas y ciclos invitan a la
    reflexión personal, nunca dictan sentencias sobre el destino.
 """
@@ -161,7 +161,7 @@ BEGINNER_GUIDE_STEPS: list[dict] = [
                 "la puerta al mundo."
             ),
         },
-        ["SWISS", "PTO-150", "RUD-1936", "ARR-1975"],
+        ["SWISS", "IAU-NASA", "PTO-150", "RUD-1936", "ARR-1975"],
     ),
     _with_sources(
         {
@@ -169,18 +169,20 @@ BEGINNER_GUIDE_STEPS: list[dict] = [
             "title": "Paso 2 · Casas, aspectos y por qué cambian las escuelas Tropical, Védica y China",
             "summary": (
                 "Una vez ubicados los planetas, las doce casas muestran en qué escenarios concretos de la "
-                "vida diaria suelen expresarse esos temas (hogar, trabajo, amistades, proyectos). Existen "
-                "distintas formas de trazarlas —como las Casas de Signos Enteros de la antigüedad helenística "
-                "o sistemas por cuadrantes como Placidus— y ambas conviven hoy con rigor histórico. Los "
-                "aspectos, por su parte, son ángulos geométricos entre planetas (conjunción, sextil, "
-                "cuadratura, trígono y oposición): en lugar de etiquetarlos como «buenos» o «malos», hoy "
-                "se leen como diálogos fluidos o tensiones creativas que invitan a crecer. También verás "
-                "que tu signo puede cambiar al comparar escuelas: la astrología occidental tropical ancla el "
-                "zodíaco en los equinoccios y solsticios; la védica (Jyotish) usa el zodíaco sidéreo "
-                "corregido por la precesión de las estrellas y prioriza la Luna y las 27 Nakshatras; y el "
-                "BaZi chino se basa en el calendario solar sexagenario y los Cinco Movimientos (Wu Xing) "
-                "alrededor del día de nacimiento. No se contradicen: son tres idiomas simbólicos distintos "
-                "midiendo referencias astronómicas diferentes."
+                "vida diaria suelen expresarse esos temas (hogar, trabajo, amistades, proyectos), tal como "
+                "desarrollan tanto la tradición antigua (Doroteo de Sidón, Vettius Valens, Demetra George) "
+                "como la psicología contemporánea (Howard Sasportas). Existen distintas formas de trazarlas "
+                "—como las Casas de Signos Enteros de la antigüedad helenística o sistemas por cuadrantes "
+                "como Placidus— y ambas conviven hoy con rigor histórico. Los aspectos, por su parte, son "
+                "ángulos geométricos entre planetas (conjunción, sextil, cuadratura, trígono y oposición) "
+                "explicados desde Ptolomeo y Al-Biruni hasta la astrología psicológica moderna: en lugar de "
+                "etiquetarlos como «buenos» o «malos», hoy se leen como diálogos fluidos o tensiones "
+                "creativas que invitan a crecer. También verás que tu signo puede cambiar al comparar "
+                "escuelas: la astrología occidental tropical ancla el zodíaco en los equinoccios y "
+                "solsticios; la védica (Jyotish) usa el zodíaco sidéreo corregido por la precesión de las "
+                "estrellas y prioriza la Luna y las 27 Nakshatras; y el BaZi chino se basa en el calendario "
+                "solar sexagenario y los Cinco Movimientos (Wu Xing) alrededor del día de nacimiento. No se "
+                "contradicen: son tres idiomas simbólicos distintos midiendo referencias astronómicas diferentes."
             ),
             "practical_tip": (
                 "No intentes memorizar las doce casas ni todas las escuelas en un solo día. Elige primero "
@@ -188,7 +190,20 @@ BEGINNER_GUIDE_STEPS: list[dict] = [
                 "mirada védica y la china por pura curiosidad cultural."
             ),
         },
-        ["SWISS", "PTO-150", "VAL-175", "LIL-1647", "BREN-2017", "BPHS", "BAZI-ZIPING"],
+        [
+            "SWISS",
+            "IAU-NASA",
+            "PTO-150",
+            "DOR-075",
+            "VAL-175",
+            "BIR-1029",
+            "LIL-1647",
+            "BREN-2017",
+            "GEO-2019",
+            "SAS-1985",
+            "BPHS",
+            "BAZI-ZIPING",
+        ],
     ),
     _with_sources(
         {
@@ -196,15 +211,17 @@ BEGINNER_GUIDE_STEPS: list[dict] = [
             "title": "Paso 3 · Lectura reflexiva, tránsitos y pensamiento crítico ante el efecto Barnum",
             "summary": (
                 "Los planetas siguen moviéndose cada día: cuando sus posiciones actuales forman ángulos "
-                "con tu carta natal hablamos de tránsitos. La tradición interpretativa distingue el clima "
-                "breve de los astros rápidos (Luna, Mercurio, Venus) de los procesos largos de maduración "
-                "asociados a Saturno, Urano, Neptuno o Plutón, despojados hoy del antiguo tono fatalista. "
-                "Del mismo modo que una carta de Tarot Rider-Waite-Smith puede usarse como espejo visual "
-                "para ordenar preguntas y no como adivinación, una carta natal es más útil cuando fomenta "
-                "autonomía. Mantén siempre activa tu brújula crítica: los estudios de Bertram Forer (1949) "
-                "y Shawn Carlson (1985) demostraron lo fácil que es sentir como muy personal una frase "
-                "vaga y halagadora (efecto Barnum/Forer). Cuestionar lo que lees, anotar qué encaja y qué "
-                "no, y recordar que ninguna efeméride decide por ti es parte esencial de una lectura sana."
+                "con tu carta natal hablamos de tránsitos y retornos. La tradición interpretativa (Robert "
+                "Hand, Bernadette Brady, Liz Greene) distingue el clima breve de los astros rápidos (Luna, "
+                "Mercurio, Venus) de los procesos largos de maduración asociados a Júpiter, Saturno, Urano, "
+                "Neptuno o Plutón, despojados hoy del antiguo tono fatalista —como ya defendía Johannes "
+                "Kepler en su Tertius Interveniens (1610)—. Del mismo modo que el Tarot Rider-Waite-Smith "
+                "(Waite, Rachel Pollack, Jodorowsky y Costa) se usa como espejo visual para ordenar "
+                "preguntas y no como adivinación, una carta natal es más útil cuando fomenta autonomía. "
+                "Mantén siempre activa tu brújula crítica: los estudios de Bertram Forer (1949) y Shawn "
+                "Carlson (1985) demostraron lo fácil que es sentir como muy personal una frase vaga y "
+                "halagadora (efecto Barnum/Forer). Cuestionar lo que lees, anotar qué encaja y qué no, y "
+                "recordar que ninguna efeméride decide por ti es parte esencial de una lectura sana."
             ),
             "practical_tip": (
                 "Usa las interpretaciones como preguntas para tu diario personal, nunca como excusas ni "
@@ -212,7 +229,7 @@ BEGINNER_GUIDE_STEPS: list[dict] = [
                 "y profesionales cualificados."
             ),
         },
-        ["RUD-1936", "HAN-1976", "GRE-1976", "WAI-1910", "EPIST-FORER"],
+        ["KEP-1609", "RUD-1936", "HAN-1976", "GRE-1976", "BRA-1992", "WAI-1910", "POL-1980", "JOD-2004", "EPIST-FORER"],
     ),
 ]
 
@@ -240,7 +257,7 @@ SIGN_SEASON_ESSAYS: dict[str, dict] = {
                 "la propia identidad, transformar la impaciencia en coraje consciente y actuar sin herir."
             ),
         },
-        ["SWISS", "PTO-150", "VAL-175", "LIL-1647", "RUD-1936", "ARR-1975"],
+        ["SWISS", "IAU-NASA", "PTO-150", "DOR-075", "VAL-175", "LIL-1647", "GEO-2019", "RUD-1936", "ARR-1975"],
     ),
     "Tauro": _with_sources(
         {
@@ -489,7 +506,7 @@ LUNATION_GUIDES: dict[str, dict] = {
                 "¿Qué propósito sencillo y concreto merece tu energía durante las próximas cuatro semanas?"
             ),
         },
-        ["SWISS", "PTO-150", "VAL-175", "RUD-1936", "HAN-1976"],
+        ["SWISS", "IAU-NASA", "PTO-150", "DOR-075", "VAL-175", "RUD-1936", "HAN-1976", "BRA-1992"],
     ),
     "Luna Llena": _with_sources(
         {
@@ -510,7 +527,7 @@ LUNATION_GUIDES: dict[str, dict] = {
                 "¿Qué situación ves hoy con más claridad y qué hábito o preocupación puedes dejar ir con calma?"
             ),
         },
-        ["SWISS", "PTO-150", "VAL-175", "RUD-1936", "HAN-1976"],
+        ["SWISS", "IAU-NASA", "PTO-150", "VAL-175", "RUD-1936", "HAN-1976", "BRA-1992"],
     ),
 }
 
@@ -599,7 +616,7 @@ INGRESS_GUIDES: dict[str, dict] = {
                 "por escrito antes de decidir."
             ),
         },
-        ["SWISS", "PTO-150", "LIL-1647", "HAN-1976"],
+        ["SWISS", "IAU-NASA", "KEP-1609", "PTO-150", "BIR-1029", "LIL-1647", "HAN-1976", "BRA-1992"],
     ),
     "Venus": _with_sources(
         {
@@ -676,7 +693,7 @@ INGRESS_GUIDES: dict[str, dict] = {
                 "sanos te darán mayor paz."
             ),
         },
-        ["SWISS", "PTO-150", "LIL-1647", "HAN-1976", "GRE-1976"],
+        ["SWISS", "IAU-NASA", "PTO-150", "LIL-1647", "HAN-1976", "GRE-1976", "BRA-1992"],
     ),
     "Urano": _with_sources(
         {
@@ -1115,8 +1132,8 @@ LIVING_ALMANAC_PILLARS: list[dict] = [
             "title": "Espejo Simbólico (Tarot) · Iconografía para hacerse mejores preguntas",
             "tradition": "Tarot Rider-Waite-Smith",
             "epistemology_note": (
-                "Lenguaje iconográfico y literario (A. E. Waite y Pamela Colman Smith, 1910) en clave "
-                "reflexiva no adivinatoria."
+                "Lenguaje iconográfico y psicológico (A. E. Waite y Pamela Colman Smith, 1910; "
+                "Rachel Pollack, 1980; Jodorowsky y Costa, 2004) en clave reflexiva no adivinatoria."
             ),
             "body": (
                 "Las imágenes de la baraja Rider-Waite-Smith condensan escenas universales de cambio, "
@@ -1130,7 +1147,7 @@ LIVING_ALMANAC_PILLARS: list[dict] = [
                 "llamaría primero tu atención?"
             ),
         },
-        ["WAI-1910", "RUD-1936"],
+        ["WAI-1910", "POL-1980", "JOD-2004", "RUD-1936"],
     ),
     _with_sources(
         {
@@ -1138,21 +1155,141 @@ LIVING_ALMANAC_PILLARS: list[dict] = [
             "title": "Brújula Crítica · Efemérides reales, fuentes abiertas y efecto Forer",
             "tradition": "Pensamiento crítico y ciencia",
             "epistemology_note": (
-                "Marco epistemológico transparente basado en astronomía computacional (JPL DE431) y "
-                "psicología cognitiva (Forer 1949; Carlson 1985)."
+                "Marco epistemológico transparente basado en astronomía computacional (JPL DE431, "
+                "IAU/NASA, Kepler 1610) y psicología cognitiva (Forer 1949; Carlson 1985)."
             ),
             "body": (
                 "Disfrutar de las tradiciones simbólicas es plenamente compatible con mantener el rigor "
                 "intelectual. Por eso separamos siempre el cálculo astronómico verificable de la "
-                "interpretación cultural, recordamos el efecto Barnum/Forer —nuestra tendencia a aceptar "
-                "descripciones genéricas como si fueran únicas— y te invitamos a contrastar tus notas "
-                "diarias con calma, curiosidad y criterio propio."
+                "interpretación cultural, recordamos la postura antifatalista de Kepler (1610) y el efecto "
+                "Barnum/Forer —nuestra tendencia a aceptar descripciones genéricas como si fueran únicas— "
+                "y te invitamos a contrastar tus notas diarias con calma, curiosidad y criterio propio."
             ),
             "daily_question": (
                 "De lo que leíste hoy, ¿qué te impulsó a una reflexión genuina y qué prefieres dejar en "
                 "cuarentena crítica?"
             ),
         },
-        ["EPIST-FORER", "SWISS"],
+        ["EPIST-FORER", "KEP-1609", "IAU-NASA", "SWISS"],
     ),
 ]
+
+
+# ---------------------------------------------------------------------------
+# 7. Guías serenas de grandes ciclos y retornos planetarios de vida
+# ---------------------------------------------------------------------------
+
+LIFE_CYCLE_GUIDES: dict[str, dict] = {
+    "retorno_saturno": _with_sources(
+        {
+            "id": "retorno_saturno",
+            "planet": "Saturno",
+            "title": "Retorno de Saturno (~29,5 y ~59 años) · Madurez, oficio y estructura propia",
+            "cycle_years": "~29,5 años",
+            "typical_ages": "Primer retorno entre los 28 y 30 años; segundo retorno entre los 57 y 60 años.",
+            "astronomy": (
+                "Saturno completa una órbita alrededor del Sol cada 29,46 años terrestres según las efemérides "
+                "astronómicas (Swiss Ephemeris / IAU-NASA). Cuando vuelve al mismo signo y grado eclíptico que "
+                "ocupaba el día de tu nacimiento se produce el llamado Retorno de Saturno; debido a sus bucles "
+                "retrógrados aparentes, suele rozar ese grado entre una y tres veces a lo largo de unos meses."
+            ),
+            "psychological_meaning": (
+                "Pese a su fama dramática en redes sociales, autores de referencia como Liz Greene (1976), "
+                "Robert Hand (1976), Dane Rudhyar (1936) y Bernadette Brady (1992) coinciden en que el Retorno "
+                "de Saturno no es un castigo ni una crisis inevitable. Simboliza un umbral natural de madurez "
+                "en el que contrastamos qué expectativas eran heredadas (familia, entorno, inercia) y qué "
+                "compromisos elegimos sostener de verdad. El primer retorno (~29 años) suele invitar a construir "
+                "autonomía adulta; el segundo (~59 años) a destilar sabiduría, legado y prioridades esenciales."
+            ),
+            "everyday_experience": (
+                "En la vida práctica suele coincidir con preguntas muy concretas: ¿este trabajo o relación "
+                "sigue teniendo sentido a diez años vista?, ¿qué límites necesito aprender a poner para "
+                "cuidar mi energía?, ¿qué oficio quiero dominar con paciencia? Lejos de derrumbar lo que "
+                "funciona, Saturno suele consolidar aquello en lo que has puesto constancia honesta y mostrar "
+                "con claridad lo que ya pide reorganizarse."
+            ),
+            "reflection_prompt": (
+                "¿Qué estructura o compromiso de tu vida actual sientes realmente tuyo, y qué carga antigua "
+                "podrías rediseñar con calma y realismo?"
+            ),
+        },
+        ["SWISS", "IAU-NASA", "GRE-1976", "HAN-1976", "BRA-1992", "RUD-1936"],
+    ),
+    "retorno_jupiter": _with_sources(
+        {
+            "id": "retorno_jupiter",
+            "planet": "Júpiter",
+            "title": "Retorno de Júpiter (~11,9 años) · Horizonte renovado y ciclo de crecimiento",
+            "cycle_years": "~11,86 años",
+            "typical_ages": "Aproximadamente a los 12, 24, 36, 48, 60 y 72 años.",
+            "astronomy": (
+                "Júpiter, el mayor planeta del Sistema Solar, recorre los 360° de la eclíptica en 11,86 años "
+                "(permaneciendo alrededor de un año en cada signo). Cada doce años regresa con precisión a la "
+                "longitud eclíptica que tenía al nacer, abriendo una nueva vuelta completa de su ciclo sinódico "
+                "y orbital."
+            ),
+            "psychological_meaning": (
+                "En la lectura de ciclos de Robert Hand (1976), Bernadette Brady (1992) y Dane Rudhyar (1936), "
+                "el Retorno de Júpiter señala una renovación de la confianza, la curiosidad y el sentido de "
+                "propósito. No garantiza golpes de suerte pasivos ni resultados mágicos: simboliza una ventana "
+                "fértil en la que resulta más natural ampliar horizontes, estudiar, viajar, enseñar o probar "
+                "proyectos más ambiciosos que en la década anterior."
+            ),
+            "everyday_experience": (
+                "Cotidianamente suele sentirse como un aire nuevo: ganas de cambiar de escala en un proyecto, "
+                "retomar una formación largamente postergada o rodearte de conversaciones más estimulantes. "
+                "El único matiz práctico que recuerda la tradición es cuidar la medida: entusiasmarse con "
+                "tantas posibilidades a la vez que cueste elegir cuáles dos o tres merecen dedicación real."
+            ),
+            "reflection_prompt": (
+                "¿Qué experiencia, aprendizaje o horizonte nuevo te entusiasmaría sembrar para los próximos "
+                "doce años?"
+            ),
+        },
+        ["SWISS", "IAU-NASA", "HAN-1976", "BRA-1992", "RUD-1936", "GRE-1976"],
+    ),
+    "retorno_nodos": _with_sources(
+        {
+            "id": "retorno_nodos",
+            "planet": "Nodos Lunares",
+            "title": "Retorno de Nodos Lunares (~18,6 años) · Reorientación de rumbo y etapas vitales",
+            "cycle_years": "~18,6 años",
+            "typical_ages": "Alrededor de los 18–19, 37, 55–56 y 74 años (y retornos inversos a los ~28, ~46 y ~65).",
+            "astronomy": (
+                "Los Nodos Lunares (Norte y Sur) no son cuerpos físicos, sino los dos puntos matemáticos donde "
+                "la órbita inclinada de la Luna (~5,14°) cruza el plano de la eclíptica terrestre; su alineación "
+                "con las lunas nuevas y llenas produce los eclipses solares y lunares. Por efecto gravitacional, "
+                "este eje retrocede lentamente alrededor del zodíaco completando un giro cada 18,6 años."
+            ),
+            "psychological_meaning": (
+                "En astrología humanista y contemporánea de ciclos (Rudhyar, Brady, Greene, Hand), el retorno "
+                "del eje nodal marca puntos de inflexión tranquilos pero memorables: momentos donde notas que "
+                "ciertos hábitos cómodos (asociados simbólicamente al Nodo Sur) ya se te quedaron pequeños y "
+                "sientes el llamado de explorar cualidades nuevas y menos transitadas (Nodo Norte). A los 18–19 "
+                "años suele coincidir con el paso a la vida adulta; a los 37 o 56 con ajustes profundos de "
+                "vocación, vínculos o estilo de vida."
+            ),
+            "everyday_experience": (
+                "Más que sucesos impuestos desde fuera, en la vida diaria suele percibirse como una sensación "
+                "clara de «etapa cumplida»: amistades, rutinas o formas de trabajar que antes encajaban dejan "
+                "de resonar, y aparecen intereses o encuentros que te invitan a salir de tu zona habitual con "
+                "curiosidad y realismo."
+            ),
+            "reflection_prompt": (
+                "¿Qué habilidad nueva te gustaría cultivar en esta etapa, apoyándote en lo que ya sabes hacer "
+                "bien sin quedarte atrapado en la rutina?"
+            ),
+        },
+        ["SWISS", "IAU-NASA", "BRA-1992", "RUD-1936", "HAN-1976", "GRE-1976"],
+    ),
+}
+
+
+def list_life_cycle_guides() -> list[dict]:
+    """Devuelve las guías serenas de los grandes retornos de vida en orden cronológico."""
+    return [
+        LIFE_CYCLE_GUIDES["retorno_jupiter"],
+        LIFE_CYCLE_GUIDES["retorno_nodos"],
+        LIFE_CYCLE_GUIDES["retorno_saturno"],
+    ]
+
