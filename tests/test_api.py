@@ -350,3 +350,76 @@ def test_api_carta_includes_tarot_personal_and_personal_tarot_endpoint(client: T
     assert g_body["cards"][0]["is_reversed"] is False
 
 
+def test_api_transitos_redactar_and_calendario(client: TestClient):
+    payload = {
+        "nombre": "Sofía",
+        "fecha": "1990-06-15",
+        "hora": "10:30",
+        "ciudad": "Madrid, España",
+        "lat": 40.4168,
+        "lon": -3.7038,
+        "timezone": "Europe/Madrid",
+        "sistema_casas": "whole_sign",
+    }
+
+    res_write = client.post("/api/transitos/redactar", json={**payload, "forzar_actualizacion": False})
+    assert res_write.status_code == 200
+    w = res_write.json()
+    assert w["mode"] in ("gemini-helium", "editorial_local")
+    assert w["mode_label"]
+    assert w["headline"]
+    assert w["panorama_general"]
+    assert isinstance(w["transito_protagonista"], dict)
+    assert all(w["transito_protagonista"].get(k) for k in ("titulo", "explicacion", "casa_y_ritmo"))
+    assert isinstance(w["consejos_practicos"], list) and len(w["consejos_practicos"]) == 3
+    assert w["pregunta_del_dia"]
+    assert w["aviso_transparencia"]
+    assert len(w["sources"]) >= 4
+
+    res_cal = client.post("/api/transitos/calendario", json={**payload, "dias": 14})
+    assert res_cal.status_code == 200
+    c = res_cal.json()
+    assert c["days"] == 14
+    assert c["count"] == len(c["events"])
+    assert len(c["events"]) >= 1
+    assert c["events"][0]["local_datetime"]
+    assert c["events"][0]["brief_explanation"]
+
+
+def test_api_casas_comparar_with_time_and_unknown_time_400(client: TestClient):
+    ok = client.post(
+        "/api/casas/comparar",
+        json={
+            "fecha": "1990-06-15",
+            "hora": "10:30",
+            "hora_desconocida": False,
+            "ciudad": "Madrid, España",
+            "lat": 40.4168,
+            "lon": -3.7038,
+            "timezone": "Europe/Madrid",
+        },
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["total_planets"] == 11
+    assert body["changed_count"] + body["unchanged_count"] == 11
+    assert len(body["planets_comparison"]) == 11
+    assert body["pedagogical_note"]
+
+    err = client.post(
+        "/api/casas/comparar",
+        json={
+            "fecha": "1990-06-15",
+            "hora": None,
+            "hora_desconocida": True,
+            "ciudad": "Madrid, España",
+            "lat": 40.4168,
+            "lon": -3.7038,
+            "timezone": "Europe/Madrid",
+        },
+    )
+    assert err.status_code == 400
+    assert "hora" in err.json()["detail"].lower()
+
+
+

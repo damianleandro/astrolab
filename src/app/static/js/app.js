@@ -13,7 +13,118 @@ const STORAGE_KEYS = {
   journal: "astrolab_v1_journal",
   activeProfile: "astrolab_v1_active_profile",
   theme: "astrolab-theme",
+  coverIdx: "astrolab_v2_cover_idx",
 };
+
+const HERO_COVERS = [
+  {
+    src: "/static/img/astrolabe.jpg",
+    caption: "Esfera armilar clásica — referencia histórica de la eclíptica y los círculos celestes.",
+    alt: "Grabado clásico de una esfera armilar astronómica sobre fondo marfil con anillos zodiacales.",
+  },
+  {
+    src: "/static/img/covers/lunar_cycle.svg",
+    caption: "Lámina del ciclo sinódico — las ocho fases de iluminación de la Luna.",
+    alt: "Lámina astronómica editorial del ciclo sinódico lunar con las ocho fases de iluminación.",
+  },
+  {
+    src: "/static/img/covers/ecliptic_seasons.svg",
+    caption: "Lámina de la eclíptica — inclinación de 23,4°, equinoccios y solsticios.",
+    alt: "Lámina editorial de la eclíptica solar mostrando la inclinación axial de 23,4 grados, equinoccios y solsticios.",
+  },
+  {
+    src: "/static/img/covers/planetary_aspects.svg",
+    caption: "Geometría ptolemaica — órbitas planetarias y ángulos mayores (60°, 90°, 120°).",
+    alt: "Lámina geométrica de aspectos ptolemaicos con ángulos de 60, 90 y 120 grados sobre fondo marfil.",
+  },
+];
+
+const QUIZ_QUESTIONS = [
+  {
+    id: "q1",
+    topic: "Astronomía orbital",
+    question: "Cuando escuchas que «Mercurio o Marte está retrógrado», ¿qué ocurre realmente en el espacio?",
+    options: [
+      "El planeta frena y gira físicamente al revés alrededor del Sol durante varias semanas.",
+      "Es un efecto óptico de perspectiva (paralaje) al adelantarse la Tierra y el otro planeta en sus órbitas.",
+      "El planeta se aleja temporalmente del plano de la eclíptica y desaparece del cielo nocturno.",
+    ],
+    correctIndex: 1,
+    explanation:
+      "Ningún planeta invierte jamás su órbita. La retrogradación es un fenómeno aparente de perspectiva desde la Tierra —como cuando adelantas a un coche más lento en autopista y parece retroceder contra el paisaje—.",
+    sources: ["IAU-NASA", "SWISS"],
+  },
+  {
+    id: "q2",
+    topic: "Zodíaco tropical vs. sidéreo",
+    question: "¿Por qué tu signo solar en astrología Védica (Jyotish) suele estar ~24° detrás de tu signo Occidental?",
+    options: [
+      "Porque el zodíaco Occidental (tropical) se ancla a las estaciones (equinoccio de marzo) y el Védico (sidéreo) a las estrellas fijas, desplazadas por la precesión de los equinoccios.",
+      "Porque en India se utiliza un calendario puramente lunar que siempre resta un mes a la fecha de nacimiento.",
+      "Porque las latitudes del hemisferio norte y sur invierten el orden de los doce signos.",
+    ],
+    correctIndex: 0,
+    explanation:
+      "La precesión axial de la Tierra (~1° cada 72 años) ha acumulado unos ~24° de diferencia (ayanamsa Lahiri) entre el punto vernal estacional (0° Aries tropical) y el fondo estelar fijo usado en Jyotish.",
+    sources: ["IAU-NASA", "PAR-BPHS", "PTO-150"],
+  },
+  {
+    id: "q3",
+    topic: "Ascendente y Casas",
+    question: "¿Por qué AstroLab omite el Ascendente y las 12 Casas cuando marcas «hora de nacimiento desconocida»?",
+    options: [
+      "Porque los planetas rápidos tampoco pueden calcularse sin la hora exacta.",
+      "Porque el Ascendente es el grado del horizonte este que rota ~1° cada 4 minutos y cambia de signo aproximadamente cada 2 horas.",
+      "Porque solo el sistema Placidus depende de la hora, mientras que Signos Enteros funciona sin ella.",
+    ],
+    correctIndex: 1,
+    explanation:
+      "El Ascendente depende directamente de la rotación diaria de la Tierra en tu ciudad: cambia de signo cada ~2 horas. Tanto Signos Enteros como Placidus necesitan el Ascendente para situar las 12 casas con rigor.",
+    sources: ["SWISS", "VAL-175", "BREN-2017"],
+  },
+  {
+    id: "q4",
+    topic: "Tránsitos en vivo",
+    question: "En tus tránsitos de hoy, ¿qué diferencia a un aspecto «aplicativo» de uno «separativo»?",
+    options: [
+      "Aplicativo significa que es armónico (trígono/sextil) y separativo significa que es tenso (cuadratura/oposición).",
+      "Aplicativo solo aplica a planetas lentos (Saturno–Plutón) y separativo a planetas rápidos (Sol–Marte).",
+      "Aplicativo indica que el planeta en tránsito se está acercando al punto exacto (orbe disminuyendo); separativo indica que ya pasó el exacto y comienza a alejarse.",
+    ],
+    correctIndex: 2,
+    explanation:
+      "La fase aplicativo/separativo describe la dirección geométrica del orbe: los tránsitos aplicativos suelen sentirse como energía en ascenso o preparación, mientras que los separativos acompañan la integración y el cierre.",
+    sources: ["HAN-1976", "BRA-1992"],
+  },
+  {
+    id: "q5",
+    topic: "Pensamiento crítico",
+    question: "¿Para qué sirve el «enunciado de control aleatorio» en el Diario y Auditoría de AstroLab?",
+    options: [
+      "Para comprobar con honestidad si tus aciertos superan el efecto Barnum/Forer (la tendencia humana a ver como «muy exactas» frases generales).",
+      "Para corregir automáticamente el huso horario de nacimiento si hay margen de error.",
+      "Para sustituir los aspectos mayores por cartas de Tarot cuando no hay tránsitos.",
+    ],
+    correctIndex: 0,
+    explanation:
+      "Bertram Forer (1949) demostró que tendemos a sentir como muy personales descripciones vagas. Comparar tus notas astrológicas con enunciados de control al azar te da criterio propio sin autoengaño.",
+    sources: ["EPIST-FORER", "EPIST-CARLSON"],
+  },
+  {
+    id: "q6",
+    topic: "Astrología China (BaZi)",
+    question: "¿Qué marca realmente el cambio de año y de mes en los Cuatro Pilares del Destino (BaZi)?",
+    options: [
+      "Siempre el 1 de enero del calendario gregoriano moderno.",
+      "Los 24 términos solares astronómicos (Jieqi) sobre la eclíptica —como Li Chun (~4 de febrero, 315° del Sol)—, no solo el Año Nuevo Lunar.",
+      "La fase de Luna Llena más cercana al solsticio de verano.",
+    ],
+    correctIndex: 1,
+    explanation:
+      "Aunque el Año Nuevo chino popular sigue el calendario lunisolar, el sistema BaZi fija los pilares de Año y Mes según la longitud eclíptica exacta del Sol (Jieqi), empezando el año solar en Li Chun (~4 de febrero).",
+    sources: ["LIU-BAZI", "YAP-BAZI", "SWISS"],
+  },
+];
 
 const RANDOM_CONTROL_STATEMENTS = [
   "En estos días surgirá una conversación inesperada que aclarará un asunto pendiente.",
@@ -33,6 +144,11 @@ const state = {
   activeProfile: null, // { nombre, fecha, hora, hora_desconocida, ciudad, lat, lon, timezone, sistema_casas }
   currentData: null, // { carta_natal, escuelas, transitos_hoy, tarot_personal }
   lifeCyclesData: null,
+  transitWriterData: null,
+  transitCalendarData: null,
+  houseComparisonData: null,
+  coverIndex: 0,
+  quizAnswers: {},
   biWheelEnabled: false,
   extendedMode: true,
   activeInspector: null, // { type: 'planet'|'aspect'|'transit', data }
@@ -124,6 +240,216 @@ function formatParagraphs(text = "") {
     .filter(Boolean)
     .map((p) => `<p>${escapeHtml(p)}</p>`)
     .join("");
+}
+
+// =========================================================================
+// RFC 5545 iCalendar (.ics) Export Utility
+// =========================================================================
+function escapeIcsText(text = "") {
+  return String(text || "")
+    .replaceAll("\\", "\\\\")
+    .replaceAll("\r\n", "\\n")
+    .replaceAll("\n", "\\n")
+    .replaceAll(",", "\\,")
+    .replaceAll(";", "\\;");
+}
+
+function toIcsUtcStamp(dateObj) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return (
+    `${dateObj.getUTCFullYear()}${pad(dateObj.getUTCMonth() + 1)}${pad(dateObj.getUTCDate())}` +
+    `T${pad(dateObj.getUTCHours())}${pad(dateObj.getUTCMinutes())}${pad(dateObj.getUTCSeconds())}Z`
+  );
+}
+
+function parseUtcStringToDate(utcStr = "") {
+  const m = String(utcStr || "").match(/^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}):(\d{2}))?/);
+  if (!m) return null;
+  const [, y, mo, d, h = "12", mi = "00"] = m;
+  return new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), 0));
+}
+
+function formatIcsDateOnly(dateStr = "") {
+  const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const next = new Date(d.getTime() + 24 * 60 * 60 * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  return {
+    start: `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`,
+    end: `${next.getUTCFullYear()}${pad(next.getUTCMonth() + 1)}${pad(next.getUTCDate())}`,
+  };
+}
+
+function downloadIcsFile(filename, events = []) {
+  if (!events || !events.length) {
+    announce("No hay eventos disponibles para exportar al calendario.");
+    return;
+  }
+  const nowStamp = toIcsUtcStamp(new Date());
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//AstroLab Open//Almanaque Celeste v2.2//ES",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+  ];
+
+  events.forEach((ev, idx) => {
+    const uid = `${ev.uid || `astrolab-${Date.now()}-${idx}`}@astrolab.open`;
+    lines.push("BEGIN:VEVENT");
+    lines.push(`UID:${uid}`);
+    lines.push(`DTSTAMP:${nowStamp}`);
+    if (ev.allDay && ev.dateStr) {
+      const span = formatIcsDateOnly(ev.dateStr);
+      if (span) {
+        lines.push(`DTSTART;VALUE=DATE:${span.start}`);
+        lines.push(`DTEND;VALUE=DATE:${span.end}`);
+      }
+    } else {
+      const startDt = ev.startDate instanceof Date ? ev.startDate : parseUtcStringToDate(ev.utcDatetime || ev.dateStr);
+      if (startDt) {
+        const endDt = new Date(startDt.getTime() + (ev.durationMinutes || 60) * 60 * 1000);
+        lines.push(`DTSTART:${toIcsUtcStamp(startDt)}`);
+        lines.push(`DTEND:${toIcsUtcStamp(endDt)}`);
+      }
+    }
+    lines.push(`SUMMARY:${escapeIcsText(ev.summary || "Evento AstroLab Open")}`);
+    if (ev.description) {
+      lines.push(`DESCRIPTION:${escapeIcsText(ev.description)}`);
+    }
+    lines.push("END:VEVENT");
+  });
+
+  lines.push("END:VCALENDAR");
+  const blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename.endsWith(".ics") ? filename : `${filename}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  announce(`Calendario exportado (${events.length} eventos en ${a.download}).`);
+}
+
+// =========================================================================
+// Function 1: Dynamic Hero Cover + Daily Celestial Milestone
+// =========================================================================
+function applyHeroCover(idx) {
+  const safeIdx = ((idx % HERO_COVERS.length) + HERO_COVERS.length) % HERO_COVERS.length;
+  state.coverIndex = safeIdx;
+  const cover = HERO_COVERS[safeIdx];
+  const img = document.getElementById("hero-cover-img");
+  const caption = document.getElementById("hero-cover-caption");
+  const counter = document.getElementById("hero-cover-counter");
+  if (img) {
+    img.src = cover.src;
+    img.alt = cover.alt;
+  }
+  if (caption) caption.textContent = cover.caption;
+  if (counter) counter.textContent = `Lámina ${safeIdx + 1} / ${HERO_COVERS.length}`;
+}
+
+function initHeroCover() {
+  let nextIdx = 0;
+  try {
+    const prev = localStorage.getItem(STORAGE_KEYS.coverIdx);
+    if (prev !== null && !Number.isNaN(Number(prev))) {
+      nextIdx = (Number(prev) + 1) % HERO_COVERS.length;
+    }
+    localStorage.setItem(STORAGE_KEYS.coverIdx, String(nextIdx));
+  } catch {
+    nextIdx = 0;
+  }
+  applyHeroCover(nextIdx);
+
+  document.getElementById("btn-cycle-cover")?.addEventListener("click", () => {
+    const rotated = (state.coverIndex + 1) % HERO_COVERS.length;
+    try {
+      localStorage.setItem(STORAGE_KEYS.coverIdx, String(rotated));
+    } catch {
+      // ignore storage errors
+    }
+    applyHeroCover(rotated);
+    announce(`Lámina de portada cambiada a: ${HERO_COVERS[rotated].caption}`);
+  });
+}
+
+function daysUntilUtcDatetime(utcStr) {
+  const dt = parseUtcStringToDate(utcStr);
+  if (!dt) return null;
+  const diffMs = dt.getTime() - Date.now();
+  return Math.max(0, Math.round(diffMs / (24 * 60 * 60 * 1000)));
+}
+
+function renderDailyMilestoneCard() {
+  const card = document.getElementById("daily-milestone-card");
+  if (!card) return;
+  const kickerEl = document.getElementById("daily-milestone-kicker");
+  const badgeEl = document.getElementById("daily-milestone-badge");
+  const titleEl = document.getElementById("daily-milestone-heading");
+  const descEl = document.getElementById("daily-milestone-desc");
+  const actionsEl = document.getElementById("daily-milestone-actions");
+
+  const alm = state.almanacData;
+  const personalTransits = state.currentData?.transitos_hoy?.transits || [];
+  const hasProfile = Boolean(state.activeProfile && state.currentData?.carta_natal);
+
+  if (hasProfile && personalTransits.length > 0) {
+    const top = personalTransits[0];
+    const nameLabel = getActiveProfileDisplayName();
+    kickerEl.textContent = `Hito celeste a destacar hoy · ${nameLabel}`;
+    badgeEl.textContent = `Orbe ${top.orb}° · ${(top.phase || "").split(" ")[0] || "Activo"}`;
+    titleEl.textContent = `${top.glyph_a} ${top.planet_a} ${top.glyph} tu ${top.planet_b} natal (${top.aspect})`;
+    descEl.textContent =
+      top.plain_explanation ||
+      `${top.summary} ${top.duration_hint ? `Duración estimada: ${top.duration_hint}.` : ""}`;
+    actionsEl.innerHTML = `
+      <button type="button" id="btn-milestone-transits" class="btn btn-primary btn-sm">Ir a Tus Tránsitos →</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-jump-view="cielo">Ver Almanaque</button>
+    `;
+    document.getElementById("btn-milestone-transits")?.addEventListener("click", () => {
+      switchView("carta");
+      activateChartSubtab("transitos");
+      document.getElementById("details-explorer-heading")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return;
+  }
+
+  if (!alm) return;
+  const nextLun = alm.lunations?.[0];
+  const nextIng = alm.ingresses?.[0];
+  const retros = alm.retrogrades || [];
+
+  kickerEl.textContent = "Hito celeste a destacar hoy · Almanaque vivo";
+  if (nextLun) {
+    const d = daysUntilUtcDatetime(nextLun.utc_datetime);
+    const whenTxt = d === 0 ? "Hoy" : d === 1 ? "En 1 día" : d !== null ? `En ${d} días` : nextLun.local_date;
+    badgeEl.textContent = `${whenTxt} · ${nextLun.local_date}`;
+    titleEl.textContent = `${nextLun.emoji} Próxima ${nextLun.type} exacta en ${nextLun.sign_glyph} ${nextLun.sign}`;
+    descEl.textContent = `${nextLun.formatted} (${nextLun.local_datetime} hora local). ${nextLun.note}`;
+  } else if (nextIng) {
+    const d = daysUntilUtcDatetime(nextIng.utc_datetime);
+    const whenTxt = d === 0 ? "Hoy" : d === 1 ? "En 1 día" : d !== null ? `En ${d} días` : nextIng.local_date;
+    badgeEl.textContent = `${whenTxt} · ${nextIng.local_date}`;
+    titleEl.textContent = `${nextIng.glyph} Ingreso de ${nextIng.planet} en ${nextIng.to_sign_glyph} ${nextIng.to_sign}`;
+    descEl.textContent = nextIng.note;
+  } else if (retros.length) {
+    const r = retros[0];
+    badgeEl.textContent = `${retros.length} retrógrado${retros.length > 1 ? "s" : ""} hoy`;
+    titleEl.textContent = `${r.glyph} ${r.name} retrógrado aparente (℞) en ${r.formatted}`;
+    descEl.textContent = r.retrograde_note;
+  } else {
+    badgeEl.textContent = alm.sky_today?.moon_phase?.name || "Cielo hoy";
+    titleEl.textContent = `☉ ${alm.solar_season?.season_title || "Temporada solar activa"}`;
+    descEl.textContent = alm.solar_season?.editorial_note || "";
+  }
+
+  actionsEl.innerHTML = `
+    <button type="button" class="btn btn-secondary btn-sm" data-jump-view="cielo">Abrir Almanaque completo →</button>
+  `;
 }
 
 function showFormError(id, msg) {
@@ -288,6 +614,7 @@ function syncJournalProfileIndicator() {
 
 function syncActiveProfileAcrossViews() {
   renderActiveProfileBar();
+  renderDailyMilestoneCard();
   renderTarotPersonalBanner();
   renderAlmanacPersonalBridge();
   if (state.atlasData) {
@@ -306,6 +633,9 @@ function clearActiveProfile() {
   state.activeProfile = null;
   state.currentData = null;
   state.lifeCyclesData = null;
+  state.transitWriterData = null;
+  state.transitCalendarData = null;
+  state.houseComparisonData = null;
   writeActiveProfile(null);
 
   const chartResults = document.getElementById("chart-results");
@@ -827,6 +1157,9 @@ async function calculateFromForm(options = {}) {
       body: JSON.stringify(payload),
     });
     state.currentData = data;
+    state.transitWriterData = null;
+    state.transitCalendarData = null;
+    state.houseComparisonData = null;
     // Reflect resolved coordinates back into the visible Coordenadas y zona horaria fields
     const meta = data.carta_natal.meta;
     if (meta) {
@@ -1461,13 +1794,100 @@ function renderSubpanelPlanets(natal) {
   });
 }
 
+function buildCurrentBirthApiPayload() {
+  const prof = state.activeProfile;
+  const meta = state.currentData?.carta_natal?.meta;
+  if (prof && prof.fecha) {
+    return {
+      nombre: prof.nombre || "",
+      fecha: prof.fecha,
+      hora: prof.hora_desconocida ? null : prof.hora || "12:00",
+      hora_desconocida: Boolean(prof.hora_desconocida),
+      ciudad: prof.ciudad || meta?.city || "Madrid, España",
+      lat: prof.lat ?? meta?.lat ?? null,
+      lon: prof.lon ?? meta?.lon ?? null,
+      timezone: prof.timezone || meta?.timezone || null,
+      sistema_casas: prof.sistema_casas || meta?.house_system || "whole_sign",
+    };
+  }
+  return readBirthFormPayload();
+}
+
+function renderHouseComparisonResult(cmp, container) {
+  if (!container || !cmp) return;
+  container.innerHTML = `
+    <div class="house-compare-panel card">
+      <div class="journal-item-head" style="margin-bottom:0.45rem">
+        <div>
+          <span class="pillar-kicker">Comparador en vivo · Signos Enteros vs. Placidus</span>
+          <h4>${cmp.changed_count} de ${cmp.total_planets} planetas cambian de casa (${cmp.unchanged_count} se mantienen igual)</h4>
+        </div>
+        <button type="button" id="btn-close-house-compare" class="btn btn-ghost btn-sm" aria-label="Ocultar comparador de sistemas de casas">Ocultar</button>
+      </div>
+      <p class="muted-note" style="margin-bottom:0.75rem">${escapeHtml(cmp.pedagogical_note)}</p>
+      <div class="table-scroll">
+        <table>
+          <caption>Comparación planeta por planeta entre Signos Enteros (helenístico) y Placidus (cuadrantes).</caption>
+          <thead>
+            <tr>
+              <th scope="col">Planeta</th>
+              <th scope="col">Posición</th>
+              <th scope="col">Signos Enteros</th>
+              <th scope="col">Placidus</th>
+              <th scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(cmp.planets_comparison || [])
+              .map(
+                (row) => `
+              <tr class="${row.changed ? "house-row-changed" : ""}">
+                <td><strong>${row.glyph} ${escapeHtml(row.planet)}</strong></td>
+                <td class="mono">${escapeHtml(row.formatted)}</td>
+                <td><strong>Casa ${row.whole_sign_house}</strong> <span class="muted-note">(${escapeHtml(row.whole_sign_area || "")})</span></td>
+                <td><strong>Casa ${row.placidus_house}</strong> <span class="muted-note">(${escapeHtml(row.placidus_area || "")})</span></td>
+                <td>
+                  ${
+                    row.changed
+                      ? `<span class="house-diff-badge is-changed">⇄ Cambia</span>`
+                      : `<span class="house-diff-badge is-same">✓ Igual</span>`
+                  }
+                </td>
+              </tr>
+            `
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+      ${renderSourceChips(cmp.sources)}
+    </div>
+  `;
+  container.hidden = false;
+  document.getElementById("btn-close-house-compare")?.addEventListener("click", () => {
+    container.hidden = true;
+  });
+}
+
 function renderSubpanelHouses(natal) {
   const wrap = document.getElementById("subpanel-casas");
   if (!natal.houses || !natal.houses.length) {
     wrap.innerHTML = `<p class="muted-note">Las 12 casas astrológicas dependen de la rotación de la Tierra y requieren tu hora de nacimiento. Si la añades arriba, aparecerán aquí.</p>`;
     return;
   }
+  const hasKnownTime = !natal.meta?.time_unknown;
   wrap.innerHTML = `
+    ${
+      hasKnownTime
+        ? `
+      <div class="subpanel-action-row no-print">
+        <p class="muted-note" style="margin:0">Sistema actual: <strong>${escapeHtml(natal.meta?.house_system_label || "")}</strong>. ¿Tienes curiosidad por ver si tus planetas cambian en el otro sistema?</p>
+        <button type="button" id="btn-compare-houses" class="btn btn-secondary btn-sm">Comparar Signos Enteros vs. Placidus</button>
+      </div>
+      <div id="house-compare-container" hidden></div>
+    `
+        : ""
+    }
     <div class="houses-grid">
       ${natal.houses
         .map(
@@ -1496,6 +1916,43 @@ function renderSubpanelHouses(natal) {
         .join("")}
     </div>
   `;
+
+  const compareContainer = document.getElementById("house-compare-container");
+  if (state.houseComparisonData && compareContainer) {
+    renderHouseComparisonResult(state.houseComparisonData, compareContainer);
+  }
+
+  document.getElementById("btn-compare-houses")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    if (!compareContainer) return;
+    if (state.houseComparisonData && !compareContainer.hidden) {
+      compareContainer.hidden = true;
+      return;
+    }
+    if (state.houseComparisonData) {
+      renderHouseComparisonResult(state.houseComparisonData, compareContainer);
+      return;
+    }
+    btn.disabled = true;
+    const origText = btn.textContent;
+    btn.textContent = "Comparando sistemas…";
+    try {
+      const payload = buildCurrentBirthApiPayload();
+      const cmp = await api("/api/casas/comparar", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      state.houseComparisonData = cmp;
+      renderHouseComparisonResult(cmp, compareContainer);
+      announce(`Comparación lista: ${cmp.changed_count} de ${cmp.total_planets} planetas cambian de casa.`);
+    } catch (err) {
+      compareContainer.hidden = false;
+      compareContainer.innerHTML = `<div class="alert-banner" role="alert">${escapeHtml(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  });
 }
 
 function renderSubpanelLifeCycles(cyclesData) {
@@ -1542,10 +1999,13 @@ function renderSubpanelLifeCycles(cyclesData) {
   ].filter(Boolean);
 
   wrap.innerHTML = `
-    <p class="muted-note" style="margin-bottom:1rem">
-      ${escapeHtml(cyclesData.methodology_note)}
-      ${cyclesData.current_age_years >= 0 ? ` (Edad actual calculada: <strong class="mono">${cyclesData.current_age_years} años</strong>.)` : ""}
-    </p>
+    <div class="subpanel-action-row no-print">
+      <p class="muted-note" style="margin:0">
+        ${escapeHtml(cyclesData.methodology_note)}
+        ${cyclesData.current_age_years >= 0 ? ` (Edad actual calculada: <strong class="mono">${cyclesData.current_age_years} años</strong>.)` : ""}
+      </p>
+      <button type="button" id="btn-export-cycles-ics" class="btn btn-secondary btn-sm">Exportar a mi calendario (.ics)</button>
+    </div>
     <div class="cycles-grid">
       ${order
         .map((c) => {
@@ -1595,6 +2055,25 @@ function renderSubpanelLifeCycles(cyclesData) {
         .join("")}
     </div>
   `;
+
+  document.getElementById("btn-export-cycles-ics")?.addEventListener("click", () => {
+    const icsEvents = [];
+    order.forEach((c) => {
+      (c.returns || []).forEach((r) => {
+        (r.passes || []).forEach((p, idx) => {
+          const passSuffix = r.passes_count > 1 ? ` (Cruce ${idx + 1}/${r.passes_count}${p.is_retrograde_pass ? " ℞" : ""})` : "";
+          icsEvents.push({
+            uid: `cycle-${c.planet}-${r.occurrence}-${idx}-${p.local_date}`,
+            allDay: true,
+            dateStr: p.local_date,
+            summary: `${r.label}${passSuffix} · AstroLab`,
+            description: `${c.planet} vuelve a tu posición natal (${c.natal_position}). Edad aprox.: ${p.age_years} años. ${c.guide?.psychological_meaning || ""}`,
+          });
+        });
+      });
+    });
+    downloadIcsFile(`astrolab-ciclos-vitales-${cyclesData.birth_date || "carta"}.ics`, icsEvents);
+  });
 }
 
 function renderSubpanelAspects(natal) {
@@ -1650,6 +2129,130 @@ function renderSubpanelAspects(natal) {
   });
 }
 
+function renderTransitWriterBody(data, container) {
+  if (!container) return;
+  if (!data) {
+    container.innerHTML = `
+      <p class="muted-note" style="margin:0">
+        Pulsa el botón para que nuestro Agente Redactor traduzca tus tránsitos exactos de hoy (calculados con Swiss Ephemeris)
+        en una lectura editorial clara, práctica y sin fatalismos.
+      </p>
+    `;
+    return;
+  }
+  const prot = data.transito_protagonista || {};
+  const tips = data.consejos_practicos || [];
+  container.innerHTML = `
+    <div class="transit-writer-meta">
+      <span class="dignity-pill">${escapeHtml(data.mode_label || "Lectura editorial")}</span>
+      ${data.cached ? `<span class="muted-note" style="font-size:0.78rem">Desde caché reciente</span>` : ""}
+    </div>
+    <h4 class="transit-writer-headline">${escapeHtml(data.headline || "")}</h4>
+    <div class="transit-writer-panorama">${formatParagraphs(data.panorama_general || "")}</div>
+    ${
+      prot.titulo
+        ? `
+      <div class="transit-writer-protagonist">
+        <span class="pillar-kicker">Tránsito protagonista</span>
+        <h5>${escapeHtml(prot.titulo)}</h5>
+        <p>${escapeHtml(prot.explicacion || "")}</p>
+        <p class="muted-note" style="font-size:0.86rem;margin:0"><strong>Casa y ritmo:</strong> ${escapeHtml(prot.casa_y_ritmo || "")}</p>
+      </div>
+    `
+        : ""
+    }
+    ${
+      tips.length
+        ? `
+      <div class="transit-writer-tips">
+        <h5>3 sugerencias concretas para hoy</h5>
+        <ul>
+          ${tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join("")}
+        </ul>
+      </div>
+    `
+        : ""
+    }
+    ${
+      data.pregunta_del_dia
+        ? `<p class="pillar-reflection"><strong>Pregunta del día:</strong> ${escapeHtml(data.pregunta_del_dia)}</p>`
+        : ""
+    }
+    ${
+      data.aviso_transparencia
+        ? `<p class="muted-note transit-writer-disclaimer">${escapeHtml(data.aviso_transparencia)}</p>`
+        : ""
+    }
+    ${renderSourceChips(data.sources)}
+  `;
+}
+
+function renderTransitCalendarBody(calData, container) {
+  if (!container || !calData) return;
+  const events = calData.events || [];
+  container.innerHTML = `
+    <div class="transit-calendar-panel card">
+      <div class="subpanel-action-row" style="margin-bottom:0.65rem">
+        <div>
+          <span class="pillar-kicker">Agenda personal exacta · Próximos ${calData.days} días (${escapeHtml(calData.timezone)})</span>
+          <h4>${events.length} ${events.length === 1 ? "tránsito exacto" : "tránsitos exactos"} del ${escapeHtml((calData.start_local || "").slice(0, 10))} al ${escapeHtml((calData.end_local || "").slice(0, 10))}</h4>
+        </div>
+        <div class="backup-actions no-print">
+          ${
+            events.length
+              ? `<button type="button" id="btn-export-transits-ics" class="btn btn-secondary btn-sm">Exportar a mi calendario (.ics)</button>`
+              : ""
+          }
+          <button type="button" id="btn-close-transit-cal" class="btn btn-ghost btn-sm">Ocultar</button>
+        </div>
+      </div>
+      <p class="muted-note" style="margin-bottom:0.8rem">${escapeHtml(calData.methodology_note || "")}</p>
+      ${
+        !events.length
+          ? `<p class="muted-note">No hay aspectos mayores exactos de Sol–Plutón sobre tus planetas natales en los próximos ${calData.days} días.</p>`
+          : `
+        <ol class="transit-calendar-list">
+          ${events
+            .map(
+              (ev) => `
+            <li class="transit-calendar-item">
+              <div class="journal-item-head">
+                <strong>${ev.glyph_a} ${escapeHtml(ev.planet_a)}${ev.is_retrograde ? " ℞" : ""} ${ev.glyph} ${ev.glyph_b} ${escapeHtml(ev.planet_b)} natal</strong>
+                <span class="mono">${escapeHtml(ev.local_datetime)}</span>
+              </div>
+              <p class="muted-note" style="font-size:0.82rem;margin:0.15rem 0 0.35rem">
+                <strong>${escapeHtml(ev.aspect)}</strong> · ${escapeHtml(ev.rhythm)} · Duración aprox.: ${escapeHtml(ev.duration_hint || "")}
+                ${ev.natal_house ? ` · Casa ${ev.natal_house} (${escapeHtml(ev.natal_house_area || "")})` : ""}
+              </p>
+              <p style="font-size:0.88rem;margin:0">${escapeHtml(ev.brief_explanation || ev.summary)}</p>
+            </li>
+          `
+            )
+            .join("")}
+        </ol>
+      `
+      }
+      ${renderSourceChips(calData.sources)}
+    </div>
+  `;
+  container.hidden = false;
+
+  document.getElementById("btn-close-transit-cal")?.addEventListener("click", () => {
+    container.hidden = true;
+  });
+
+  document.getElementById("btn-export-transits-ics")?.addEventListener("click", () => {
+    const icsEvents = events.map((ev, idx) => ({
+      uid: `transit14-${idx}-${ev.planet_a}-${ev.aspect}-${ev.planet_b}-${ev.local_date}`,
+      utcDatetime: ev.utc_datetime,
+      durationMinutes: 60,
+      summary: `${ev.planet_a} ${ev.aspect} tu ${ev.planet_b} natal · AstroLab`,
+      description: `${ev.brief_explanation || ev.summary} (${ev.rhythm}, duración aprox.: ${ev.duration_hint}).`,
+    }));
+    downloadIcsFile(`astrolab-transitos-14d-${new Date().toISOString().slice(0, 10)}.ics`, icsEvents);
+  });
+}
+
 function renderSubpanelTransits(transitsData) {
   const wrap = document.getElementById("subpanel-transitos");
   if (!transitsData) {
@@ -1657,36 +2260,169 @@ function renderSubpanelTransits(transitsData) {
     return;
   }
   const items = transitsData.transits || [];
+  const writerReady = Boolean(state.transitWriterData);
+
   wrap.innerHTML = `
-    <p class="muted-note" style="margin-bottom:0.9rem">${escapeHtml(transitsData.methodology_note)}</p>
+    <!-- Tarjeta editorial destacada: Agente Redactor de Tránsitos -->
+    <article class="transit-writer-card card" aria-labelledby="transit-writer-heading">
+      <div class="subpanel-action-row" style="margin-bottom:0.75rem">
+        <div>
+          <span class="pillar-kicker">Redacción personalizada en lenguaje claro · Gemini Helium + Swiss Ephemeris</span>
+          <h3 id="transit-writer-heading">Análisis redactado de tus tránsitos hoy</h3>
+        </div>
+        <button type="button" id="btn-write-transits" class="btn btn-primary btn-sm no-print">
+          ${writerReady ? "Regenerar redacción" : "Redactar análisis personalizado (Agente Gemini)"}
+        </button>
+      </div>
+      <div id="transit-writer-body" aria-live="polite"></div>
+    </article>
+
+    <!-- Barra de acciones: Metodología + Calendario 14 días -->
+    <div class="subpanel-action-row" style="margin:1rem 0 0.9rem">
+      <p class="muted-note" style="margin:0">${escapeHtml(transitsData.methodology_note)}</p>
+      <button type="button" id="btn-load-transit-calendar" class="btn btn-secondary btn-sm no-print">
+        Ver calendario de los próximos 14 días
+      </button>
+    </div>
+
+    <div id="transit-calendar-container" hidden></div>
+
     ${
       !items.length
         ? `<p class="muted-note">Hoy no hay tránsitos exactos (orbe ≤ 3°) sobre tus planetas natales: jornada tranquila en el cielo personal.</p>`
         : `
       <div class="houses-grid">
         ${items
-          .map(
-            (t, idx) => `
-          <article class="glossary-item">
+          .map((t, idx) => {
+            const isApplying = String(t.phase || "").startsWith("Aplicativo");
+            const phaseShort = isApplying ? "↗ Aplicativo" : "↘ Separativo";
+            const tips = Array.isArray(t.practical_tips) ? t.practical_tips : [];
+            return `
+          <article class="glossary-item transit-detail-card">
             <div class="journal-item-head">
               <strong>${t.glyph_a} ${escapeHtml(t.planet_a)} ${t.glyph} ${t.glyph_b} ${escapeHtml(t.planet_b)}</strong>
               <span class="mono">Orbe ${t.orb}°</span>
             </div>
-            <p class="muted-note"><strong>${escapeHtml(t.rhythm)}</strong> · ${escapeHtml(t.nature)}</p>
-            <p style="margin-top:0.45rem">${escapeHtml(t.summary)}</p>
-            <p class="muted-note">${escapeHtml(t.advice)}</p>
+            <div class="transit-badges-row">
+              ${
+                t.phase
+                  ? `<span class="phase-badge ${isApplying ? "is-applying" : "is-separating"}" title="${escapeHtml(t.phase)}">${phaseShort}</span>`
+                  : ""
+              }
+              ${t.duration_hint ? `<span class="dignity-pill">Duración: ${escapeHtml(t.duration_hint)}</span>` : ""}
+              ${
+                t.natal_house
+                  ? `<span class="dignity-pill">Casa ${t.natal_house}${t.natal_house_area ? ` · ${escapeHtml(t.natal_house_area)}` : ""}</span>`
+                  : ""
+              }
+            </div>
+            <p class="muted-note" style="margin-top:0.35rem"><strong>${escapeHtml(t.rhythm)}</strong> · ${escapeHtml(t.nature)}</p>
+            <p style="margin-top:0.45rem">${escapeHtml(t.plain_explanation || t.summary)}</p>
+            ${
+              tips.length
+                ? `
+              <div class="transit-tips-box">
+                <strong>Sugerencias para hoy:</strong>
+                <ul>
+                  ${tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join("")}
+                </ul>
+              </div>
+            `
+                : `<p class="muted-note">${escapeHtml(t.advice)}</p>`
+            }
+            ${
+              t.reflection_question
+                ? `<p class="pillar-reflection" style="margin-top:0.5rem"><strong>Pregunta reflexiva:</strong> ${escapeHtml(t.reflection_question)}</p>`
+                : ""
+            }
             <div style="margin-top:0.7rem">
               <button type="button" class="btn btn-ghost btn-sm" data-log-transit="${idx}">Anotar en mi Diario →</button>
             </div>
             ${renderSourceChips(t.sources)}
           </article>
-        `
-          )
+        `;
+          })
           .join("")}
       </div>
     `
     }
   `;
+
+  const writerBody = document.getElementById("transit-writer-body");
+  renderTransitWriterBody(state.transitWriterData, writerBody);
+
+  const calContainer = document.getElementById("transit-calendar-container");
+  if (state.transitCalendarData && calContainer) {
+    renderTransitCalendarBody(state.transitCalendarData, calContainer);
+  }
+
+  document.getElementById("btn-write-transits")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const forceRefresh = Boolean(state.transitWriterData);
+    btn.disabled = true;
+    btn.textContent = "Redactando lectura personalizada…";
+    if (writerBody) {
+      writerBody.innerHTML = `<p class="muted-note">Consultando efemérides y redactando tu análisis editorial de hoy…</p>`;
+    }
+    try {
+      const payload = {
+        ...buildCurrentBirthApiPayload(),
+        forzar_actualizacion: forceRefresh,
+      };
+      const result = await api("/api/transitos/redactar", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      state.transitWriterData = result;
+      renderTransitWriterBody(result, writerBody);
+      btn.textContent = "Regenerar redacción";
+      announce(`Análisis redactado listo (${result.mode_label}).`);
+    } catch (err) {
+      if (writerBody) {
+        writerBody.innerHTML = `<div class="alert-banner" role="alert">No se pudo redactar el análisis: ${escapeHtml(err.message)}</div>`;
+      }
+      btn.textContent = state.transitWriterData
+        ? "Regenerar redacción"
+        : "Redactar análisis personalizado (Agente Gemini)";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById("btn-load-transit-calendar")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    if (!calContainer) return;
+    if (state.transitCalendarData && !calContainer.hidden) {
+      calContainer.hidden = true;
+      return;
+    }
+    if (state.transitCalendarData) {
+      renderTransitCalendarBody(state.transitCalendarData, calContainer);
+      return;
+    }
+    btn.disabled = true;
+    const orig = btn.textContent;
+    btn.textContent = "Calculando próximos 14 días…";
+    try {
+      const payload = {
+        ...buildCurrentBirthApiPayload(),
+        dias: 14,
+      };
+      const calData = await api("/api/transitos/calendario", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      state.transitCalendarData = calData;
+      renderTransitCalendarBody(calData, calContainer);
+      announce(`Calendario de 14 días listo: ${calData.count} tránsitos exactos encontrados.`);
+    } catch (err) {
+      calContainer.hidden = false;
+      calContainer.innerHTML = `<div class="alert-banner" role="alert">${escapeHtml(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  });
 
   wrap.querySelectorAll("[data-log-transit]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1783,6 +2519,7 @@ async function loadLivingAlmanac() {
     const alm = await api(`/api/almanaque?tz=${encodeURIComponent(tz)}`);
     state.almanacData = alm;
     renderLiveRibbon(alm, ribbonBody);
+    renderDailyMilestoneCard();
     renderLivingAlmanacFull(alm, container);
     renderAlmanacPersonalBridge();
   } catch (err) {
@@ -1932,6 +2669,11 @@ function renderLivingAlmanacFull(alm, container) {
   };
 
   container.innerHTML = `
+    <div class="subpanel-action-row no-print" style="margin-bottom:0">
+      <p class="muted-note" style="margin:0">Exporta todas las lunaciones exactas, ingresos y estaciones de los próximos ${alm.days_ahead} días a tu calendario personal.</p>
+      <button type="button" id="btn-export-almanac-ics" class="btn btn-secondary btn-sm">Exportar a mi calendario (.ics)</button>
+    </div>
+
     <!-- Temporada Solar actual -->
     <article class="card season-hero-card">
       <div class="journal-item-head">
@@ -2057,6 +2799,38 @@ function renderLivingAlmanacFull(alm, container) {
       </div>
     </section>
   `;
+
+  document.getElementById("btn-export-almanac-ics")?.addEventListener("click", () => {
+    const icsEvents = [];
+    (alm.lunations || []).forEach((l, i) => {
+      icsEvents.push({
+        uid: `lunation-${i}-${l.local_date}`,
+        utcDatetime: l.utc_datetime,
+        durationMinutes: 60,
+        summary: `${l.emoji} ${l.type} en ${l.sign} (${l.formatted}) · AstroLab`,
+        description: `${l.note} Pregunta reflexiva: ${l.reflection_prompt}`,
+      });
+    });
+    (alm.ingresses || []).forEach((ing, i) => {
+      icsEvents.push({
+        uid: `ingress-${i}-${ing.planet}-${ing.local_date}`,
+        utcDatetime: ing.utc_datetime,
+        durationMinutes: 30,
+        summary: `${ing.planet} entra en ${ing.to_sign}${ing.es_reingreso_retrogrado ? " (℞)" : ""} · AstroLab`,
+        description: ing.note,
+      });
+    });
+    (alm.stations || []).forEach((st, i) => {
+      icsEvents.push({
+        uid: `station-${i}-${st.planet}-${st.local_date}`,
+        utcDatetime: st.utc_datetime,
+        durationMinutes: 30,
+        summary: `${st.label} (${st.formatted}) · AstroLab`,
+        description: st.note,
+      });
+    });
+    downloadIcsFile(`astrolab-almanaque-${alm.days_ahead}d.ics`, icsEvents);
+  });
 }
 
 // =========================================================================
@@ -3861,8 +4635,143 @@ function initForms() {
   });
 }
 
+// =========================================================================
+// Function 4: Interactive Quiz «Pon a prueba tu lectura» (6 questions)
+// =========================================================================
+function renderGlossaryQuiz() {
+  const container = document.getElementById("quiz-container");
+  const progressBadge = document.getElementById("quiz-progress-badge");
+  const summaryEl = document.getElementById("quiz-summary");
+  if (!container) return;
+
+  const answeredCount = Object.keys(state.quizAnswers).length;
+  const correctCount = QUIZ_QUESTIONS.filter(
+    (q) => state.quizAnswers[q.id] === q.correctIndex
+  ).length;
+
+  if (progressBadge) {
+    progressBadge.textContent = `${answeredCount} / ${QUIZ_QUESTIONS.length} respondidas`;
+  }
+
+  container.innerHTML = QUIZ_QUESTIONS.map((q, qIdx) => {
+    const chosen = state.quizAnswers[q.id];
+    const hasAnswered = chosen !== undefined;
+    const isCorrect = hasAnswered && chosen === q.correctIndex;
+    const resolvedSources = q.sources
+      .map((sid) => state.sourcesMap.get(sid) || { id: sid, short: sid })
+      .filter(Boolean);
+
+    return `
+      <article class="quiz-question-card ${hasAnswered ? (isCorrect ? "is-correct" : "is-wrong") : ""}">
+        <div class="journal-item-head" style="margin-bottom:0.35rem">
+          <span class="pillar-kicker">Pregunta ${qIdx + 1} de ${QUIZ_QUESTIONS.length} · ${escapeHtml(q.topic)}</span>
+          ${
+            hasAnswered
+              ? `<span class="quiz-status-pill ${isCorrect ? "is-correct" : "is-wrong"}">${isCorrect ? "✓ Correcto" : "✕ No exactamente"}</span>`
+              : ""
+          }
+        </div>
+        <h4 class="quiz-question-title">${escapeHtml(q.question)}</h4>
+        <div class="quiz-options" role="group" aria-label="Opciones para pregunta ${qIdx + 1}">
+          ${q.options
+            .map((opt, optIdx) => {
+              let cls = "quiz-option-btn";
+              let prefix = "";
+              if (hasAnswered) {
+                if (optIdx === q.correctIndex) {
+                  cls += " is-right-choice";
+                  prefix = "✓ ";
+                } else if (optIdx === chosen) {
+                  cls += " is-wrong-choice";
+                  prefix = "✕ ";
+                }
+              }
+              return `
+                <button
+                  type="button"
+                  class="${cls}"
+                  data-quiz-q="${q.id}"
+                  data-quiz-opt="${optIdx}"
+                  aria-pressed="${String(chosen === optIdx)}"
+                >
+                  <span class="quiz-opt-letter" aria-hidden="true">${String.fromCharCode(65 + optIdx)}</span>
+                  <span>${prefix}${escapeHtml(opt)}</span>
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+        ${
+          hasAnswered
+            ? `
+          <div class="quiz-feedback ${isCorrect ? "is-correct" : "is-wrong"}">
+            <p><strong>${isCorrect ? "✓ ¡Exacto!" : "✕ Buena ocasión para aclararlo:"}</strong> ${escapeHtml(q.explanation)}</p>
+            ${renderSourceChips(resolvedSources)}
+          </div>
+        `
+            : ""
+        }
+      </article>
+    `;
+  }).join("");
+
+  container.querySelectorAll("[data-quiz-q]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const qId = btn.dataset.quizQ;
+      const optIdx = Number(btn.dataset.quizOpt);
+      const qObj = QUIZ_QUESTIONS.find((q) => q.id === qId);
+      if (!qObj) return;
+      state.quizAnswers[qId] = optIdx;
+      renderGlossaryQuiz();
+      const ok = optIdx === qObj.correctIndex;
+      announce(
+        ok
+          ? `Respuesta correcta en ${qObj.topic}. ${qObj.explanation}`
+          : `Respuesta incorrecta en ${qObj.topic}. ${qObj.explanation}`
+      );
+    });
+  });
+
+  if (summaryEl) {
+    if (answeredCount === QUIZ_QUESTIONS.length) {
+      let verdict = "Buen comienzo: ya tienes el mapa esencial para leer tu carta con criterio propio.";
+      if (correctCount === QUIZ_QUESTIONS.length) {
+        verdict = "¡Pleno! Dominas los fundamentos astronómicos y el enfoque crítico de AstroLab Open.";
+      } else if (correctCount >= 4) {
+        verdict = "¡Muy sólido! Distingues muy bien la mecánica celeste de la interpretación simbólica.";
+      }
+      summaryEl.hidden = false;
+      summaryEl.innerHTML = `
+        <div class="quiz-summary-inner">
+          <div>
+            <strong>Resultado del taller: ${correctCount} / ${QUIZ_QUESTIONS.length} aciertos</strong>
+            <p class="muted-note" style="margin:0.2rem 0 0">${escapeHtml(verdict)}</p>
+          </div>
+          <button type="button" id="btn-quiz-reset-bottom" class="btn btn-secondary btn-sm">Reiniciar taller</button>
+        </div>
+      `;
+      document.getElementById("btn-quiz-reset-bottom")?.addEventListener("click", resetGlossaryQuiz);
+    } else {
+      summaryEl.hidden = true;
+      summaryEl.innerHTML = "";
+    }
+  }
+}
+
+function resetGlossaryQuiz() {
+  state.quizAnswers = {};
+  renderGlossaryQuiz();
+  announce("Taller interactivo reiniciado.");
+}
+
+function initGlossaryQuiz() {
+  document.getElementById("btn-quiz-reset")?.addEventListener("click", resetGlossaryQuiz);
+  renderGlossaryQuiz();
+}
+
 async function boot() {
   initTheme();
+  initHeroCover();
   initNavigation();
   initActiveProfileControls();
   initSubtabs();
@@ -3872,6 +4781,7 @@ async function boot() {
   initSourcesControls();
   initEnhancementToggles();
   initRetrogradeSimulator();
+  initGlossaryQuiz();
   initSourceDialogDelegation();
   initBackupControls();
   initForms();

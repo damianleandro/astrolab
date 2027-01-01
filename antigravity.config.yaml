@@ -47,6 +47,16 @@ agents:
       e implementa ciclos de 5 mejoras estructurales (simulador orbital retrógrado, retornos vitales,
       Bi-Wheel, lectura ampliada y galería/biblioteca filtrable).
 
+  astro-transitos-redactor:
+    role: "Agente Redactor de Tránsitos en Vivo (gemini-api-dev + gemini-helium)"
+    model: "gemini-helium"
+    script: "src/agents/transit_writer_agent.py"
+    owns: ["src/agents/transit_writer_agent.py"]
+    instructions: |
+      Analiza y redacta en tiempo real los tránsitos personales calculados por Swiss Ephemeris
+      usando google-genai Interactions API (gemini-helium) con esquema JSON estricto, caché de
+      30 minutos y respaldo editorial determinista citando HAN-1976, BRA-1992, GRE-1976 y SWISS.
+
   translator_terminology:
     role: "Traductor Técnico EN -> ES (opcional para datasets externos)"
     model: "gemini-helium"

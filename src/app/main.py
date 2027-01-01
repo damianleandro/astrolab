@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from src.agents.transit_writer_agent import write_transit_analysis
 from src.core.astro_engine import (
     calculate_life_cycles,
     calculate_living_almanac,
@@ -23,6 +24,8 @@ from src.core.astro_engine import (
     calculate_personal_transits,
     calculate_sky_today,
     calculate_synastry,
+    calculate_upcoming_transits,
+    compare_house_systems,
 )
 from src.core.cities import geocode_city, search_cities
 from src.core.db import (
@@ -55,7 +58,7 @@ app = FastAPI(
         "Aplicación web personal para personas no especialistas con cálculos astronómicos "
         "verificables (Swiss Ephemeris) y explicaciones astrológicas con fuentes claras."
     ),
-    version="2.0.0",
+    version="2.2.0",
 )
 
 init_db()
@@ -83,6 +86,14 @@ class CartaRequest(BaseModel):
     mes: int | None = Field(default=None)
     dia: int | None = Field(default=None)
     hora_utc: float | None = Field(default=None)
+
+
+class TransitWriteRequest(CartaRequest):
+    forzar_actualizacion: bool = Field(default=False)
+
+
+class TransitCalendarRequest(CartaRequest):
+    dias: int = Field(default=14, ge=1, le=30)
 
 
 class PersonalTarotRequest(BaseModel):
@@ -204,7 +215,7 @@ def health():
     return {
         "status": "ok",
         "proyecto": "AstroLab Open",
-        "version": "2.0.0",
+        "version": "2.2.0",
         "efemerides": "Swiss Ephemeris (pyswisseph)",
     }
 
@@ -379,6 +390,98 @@ def calcular_ciclos_vitales(req: CartaRequest):
             time_unknown=req.hora_desconocida,
         )
         return calculate_life_cycles(natal)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _extract_birth_params(req: CartaRequest) -> tuple[str, str | None, str, float, float, str]:
+    """Extract normalized birth date/time and resolved coordinates/timezone from CartaRequest."""
+    fecha = req.fecha
+    hora = req.hora
+    tz_name = req.timezone
+    lat = req.lat
+    lon = req.lon
+    ciudad = req.ciudad
+
+    if not fecha and req.anio and req.mes and req.dia:
+        fecha = f"{req.anio:04d}-{req.mes:02d}-{req.dia:02d}"
+        if req.hora_utc is not None:
+            h = int(req.hora_utc) % 24
+            m = int(round((req.hora_utc - int(req.hora_utc)) * 60)) % 60
+            hora = f"{h:02d}:{m:02d}"
+        tz_name = tz_name or "UTC"
+
+    if not fecha:
+        raise HTTPException(status_code=400, detail="Debes indicar una fecha de nacimiento (AAAA-MM-DD).")
+
+    ciudad, lat, lon, tz_name = _resolve_location(ciudad, lat, lon, tz_name)
+    return fecha, hora, ciudad, lat, lon, tz_name
+
+
+@app.post("/api/transitos/redactar")
+def redactar_transitos_hoy(req: TransitWriteRequest):
+    fecha, hora, ciudad, lat, lon, tz_name = _extract_birth_params(req)
+    try:
+        natal = calculate_natal_chart(
+            date_str=fecha,
+            time_str=hora,
+            lat=lat,
+            lon=lon,
+            tz_name=tz_name,
+            city_name=ciudad,
+            house_system=req.sistema_casas,
+            time_unknown=req.hora_desconocida,
+        )
+        transits = calculate_personal_transits(natal, tz_name=tz_name)
+        return write_transit_analysis(
+            natal,
+            transits,
+            person_name=req.nombre,
+            force_refresh=req.forzar_actualizacion,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/transitos/calendario")
+def calendario_transitos_personales(req: TransitCalendarRequest):
+    fecha, hora, ciudad, lat, lon, tz_name = _extract_birth_params(req)
+    try:
+        natal = calculate_natal_chart(
+            date_str=fecha,
+            time_str=hora,
+            lat=lat,
+            lon=lon,
+            tz_name=tz_name,
+            city_name=ciudad,
+            house_system=req.sistema_casas,
+            time_unknown=req.hora_desconocida,
+        )
+        return calculate_upcoming_transits(natal, tz_name=tz_name, days=req.dias)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/casas/comparar")
+def comparar_sistemas_casas(req: CartaRequest):
+    if req.hora_desconocida or not req.hora:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Para comparar Signos Enteros vs. Placidus necesitas indicar tu hora de nacimiento: "
+                "las casas astrológicas dependen de la rotación diaria de la Tierra."
+            ),
+        )
+    fecha, hora, ciudad, lat, lon, tz_name = _extract_birth_params(req)
+    try:
+        return compare_house_systems(
+            date_str=fecha,
+            time_str=hora,
+            lat=lat,
+            lon=lon,
+            tz_name=tz_name,
+            city_name=ciudad,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

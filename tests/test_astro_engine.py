@@ -364,3 +364,59 @@ def test_draw_personal_tarot_with_and_without_profile():
     assert len(general["cards"]) == 1
     assert general["cards"][0]["is_reversed"] is False
 
+
+def test_personal_transits_enriched_fields_and_sources():
+    from src.core.astro_engine import calculate_personal_transits
+
+    chart = calculate_natal_chart("1990-06-15", "10:30", 40.4168, -3.7038, "Europe/Madrid", "Madrid, España")
+    data = calculate_personal_transits(chart, tz_name="Europe/Madrid")
+    assert "transits" in data
+    src_ids = {s["id"] for s in data["sources"]}
+    assert {"SWISS", "HAN-1976", "BRA-1992", "GRE-1976"}.issubset(src_ids)
+
+    valid_phases = {
+        "Aplicativo (acercándose al punto exacto)",
+        "Separativo (alejándose del punto exacto)",
+    }
+    for t in data["transits"]:
+        assert t["phase"] in valid_phases
+        assert isinstance(t["duration_hint"], str) and t["duration_hint"]
+        assert t["natal_house"] is not None and 1 <= t["natal_house"] <= 12
+        assert isinstance(t["natal_house_area"], str) and t["natal_house_area"]
+        assert isinstance(t["plain_explanation"], str) and len(t["plain_explanation"]) > 40
+        assert isinstance(t["practical_tips"], list) and len(t["practical_tips"]) == 2
+        assert isinstance(t["reflection_question"], str) and "?" in t["reflection_question"]
+        t_src_ids = {s["id"] for s in t["sources"]}
+        assert {"HAN-1976", "BRA-1992", "GRE-1976"}.issubset(t_src_ids)
+
+
+def test_upcoming_transits_14_days_and_compare_house_systems():
+    from src.core.astro_engine import calculate_upcoming_transits, compare_house_systems
+
+    chart = calculate_natal_chart("1990-06-15", "10:30", 40.4168, -3.7038, "Europe/Madrid", "Madrid, España")
+    cal = calculate_upcoming_transits(chart, tz_name="Europe/Madrid", days=14)
+    assert cal["days"] == 14
+    assert cal["timezone"] == "Europe/Madrid"
+    assert cal["count"] == len(cal["events"])
+    assert len(cal["events"]) >= 1
+    # Verify chronological ordering and fields
+    jds = [ev["julian_day"] for ev in cal["events"]]
+    assert jds == sorted(jds)
+    for ev in cal["events"]:
+        assert ev["planet_a"] != "Luna"
+        assert ev["aspect"] in ("Conjunción", "Sextil", "Cuadratura", "Trígono", "Oposición")
+        assert ev["local_datetime"] and ev["utc_datetime"]
+        assert ev["brief_explanation"]
+
+    cmp = compare_house_systems("1990-06-15", "10:30", 40.4168, -3.7038, "Europe/Madrid", "Madrid, España")
+    assert cmp["total_planets"] == 11
+    assert cmp["changed_count"] + cmp["unchanged_count"] == cmp["total_planets"]
+    assert len(cmp["planets_comparison"]) == 11
+    for row in cmp["planets_comparison"]:
+        assert 1 <= row["whole_sign_house"] <= 12
+        assert 1 <= row["placidus_house"] <= 12
+        assert row["changed"] == (row["whole_sign_house"] != row["placidus_house"])
+    cmp_sources = {s["id"] for s in cmp["sources"]}
+    assert {"VAL-175", "BREN-2017", "SAS-1985"}.issubset(cmp_sources)
+
+

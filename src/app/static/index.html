@@ -83,7 +83,7 @@
     <section id="view-carta" class="view-panel" role="tabpanel" aria-labelledby="tab-carta">
       <div class="hero-band">
         <div class="hero-copy">
-          <p class="eyebrow">Observatorio editorial v2.0 · Swiss Ephemeris (Moshier / NASA JPL)</p>
+          <p class="eyebrow">Observatorio editorial v2.2 · Swiss Ephemeris (Moshier / NASA JPL)</p>
           <h1>Entiende tu carta natal sin jerga opaca y con fuentes verificables</h1>
           <p class="lead">
             AstroLab Open separa con claridad lo que es <strong>cálculo astronómico exacto</strong> de lo que pertenece a cada
@@ -95,16 +95,31 @@
             <span><strong>Lenguaje claro:</strong> glosario interactivo con simulador orbital y videos.</span>
             <span><strong>22 fuentes citadas:</strong> cada concepto enlaza a su obra de referencia.</span>
           </div>
+
+          <aside id="daily-milestone-card" class="daily-milestone-card" aria-labelledby="daily-milestone-heading">
+            <div class="daily-milestone-head">
+              <span class="pillar-kicker" id="daily-milestone-kicker">Hito celeste a destacar hoy</span>
+              <span id="daily-milestone-badge" class="dignity-pill">Cargando…</span>
+            </div>
+            <h2 id="daily-milestone-heading" class="daily-milestone-title">Consultando efemérides del día…</h2>
+            <p id="daily-milestone-desc" class="muted-note" style="margin:0;font-size:0.86rem">Calculando próxima lunación exacta, ingresos planetarios y pulso del cielo.</p>
+            <div id="daily-milestone-actions" class="daily-milestone-actions"></div>
+          </aside>
         </div>
         <figure class="hero-art">
           <img
+            id="hero-cover-img"
             src="/static/img/astrolabe.jpg"
-            alt="Grabado clásico de una esfera armilar astronómica sobre fondo marfil con anillos zodiacales"
+            alt="Esfera armilar clásica — referencia histórica de la eclíptica y los círculos celestes."
             width="420"
             height="420"
             fetchpriority="high"
           >
-          <figcaption>Esfera armilar — referencia clásica de la eclíptica y los círculos celestes.</figcaption>
+          <figcaption id="hero-cover-caption">Esfera armilar clásica — referencia histórica de la eclíptica y los círculos celestes.</figcaption>
+          <div class="hero-cover-toolbar no-print">
+            <span id="hero-cover-counter" class="mono muted-note">Lámina 1 / 4</span>
+            <button type="button" id="btn-cycle-cover" class="btn btn-ghost btn-sm" aria-label="Cambiar lámina astronómica de portada">Cambiar lámina ↻</button>
+          </div>
         </figure>
       </div>
 
@@ -707,6 +722,23 @@
             <button type="button" class="btn btn-ghost btn-sm" data-glossary-slug="retrogrado">Leer ficha y videos de Retrógrado ↓</button>
           </div>
         </div>
+      </section>
+
+      <!-- Taller interactivo: Quiz «Pon a prueba tu lectura» (6 preguntas) -->
+      <section id="glossary-quiz-section" class="card section-block quiz-card" aria-labelledby="quiz-heading">
+        <div class="card-head-row" style="margin-bottom:0.85rem">
+          <div>
+            <span class="pillar-kicker">Taller práctico sin exámenes · 6 preguntas esenciales</span>
+            <h3 id="quiz-heading">Pon a prueba tu lectura</h3>
+            <p class="card-subtitle">Comprueba de forma amena tus bases de astronomía, sistemas zodiacales, tránsitos y pensamiento crítico, con explicación inmediata y fuentes.</p>
+          </div>
+          <div class="quiz-header-meta">
+            <span id="quiz-progress-badge" class="dignity-pill">0 / 6 respondidas</span>
+            <button type="button" id="btn-quiz-reset" class="btn btn-ghost btn-sm">Reiniciar taller</button>
+          </div>
+        </div>
+        <div id="quiz-container" class="quiz-list"></div>
+        <div id="quiz-summary" class="quiz-summary" aria-live="polite" hidden></div>
       </section>
 
       <!-- Buscador + fichas completas de las 22 entradas del Glosario -->

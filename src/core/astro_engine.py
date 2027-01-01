@@ -586,22 +586,173 @@ def calculate_sky_today(tz_name: str = "Europe/Madrid", lat: float = 40.4168, lo
     }
 
 
+_PLANET_ID_MAP: dict[str, int] = dict(PLANET_IDS)
+
+_TRANSIT_DURATION_HINTS: dict[str, str] = {
+    "Luna": "~4–8 horas",
+    "Mercurio": "2–4 días",
+    "Venus": "2–4 días",
+    "Sol": "2–4 días",
+    "Marte": "1–2 semanas",
+    "Júpiter": "2–5 semanas",
+    "Saturno": "varios meses",
+    "Urano": "varios meses",
+    "Neptuno": "varios meses",
+    "Plutón": "varios meses",
+}
+
+_TRANSIT_PLANET_THEMES: dict[str, str] = {
+    "Sol": "la atención consciente, la vitalidad y el foco del momento",
+    "Luna": "el estado de ánimo, la sensibilidad y las necesidades cotidianas",
+    "Mercurio": "la mente práctica, las conversaciones, la organización y los acuerdos",
+    "Venus": "los vínculos, el disfrute, la armonía y lo que valoras",
+    "Marte": "la iniciativa, el impulso de acción, el ritmo físico y los límites",
+    "Júpiter": "la expansión, el aprendizaje, la confianza y nuevas oportunidades",
+    "Saturno": "la estructura, el compromiso realista, la paciencia y los cimientos sólidos",
+    "Urano": "los giros inesperados, la búsqueda de autenticidad y el cambio de perspectiva",
+    "Neptuno": "la imaginación, la empatía, la intuición y la necesidad de distinguir realidad de idealización",
+    "Plutón": "la transformación de fondo, la honestidad interior y el cierre de etapas viejas",
+}
+
+_TRANSIT_ASPECT_DIALOGUE: dict[str, dict[str, str]] = {
+    "Conjunción": {
+        "dialogue": "un encuentro directo (0°) que concentra e intensifica ambos temas en un mismo foco",
+        "tip_1": "Elige una sola prioridad concreta relacionada con este tema hoy para canalizar la intensidad con claridad.",
+        "tip_2": "Observa qué conversación o decisión se vuelve más visible y dale espacio sin dispersarte.",
+        "question": "¿Dónde te conviene enfocar hoy toda tu atención en lugar de repartirla en demasiados frentes?",
+    },
+    "Sextil": {
+        "dialogue": "una oportunidad cooperativa (60°) que responde muy bien cuando das un pequeño primer paso",
+        "tip_1": "Toma la iniciativa en una gestión, llamada o idea pendiente: el terreno acompaña con ligereza.",
+        "tip_2": "Aprovecha la apertura de hoy para pedir apoyo o compartir una propuesta sencilla.",
+        "question": "¿Qué paso pequeño pero concreto podrías dar hoy para aprovechar esta ventana favorable?",
+    },
+    "Cuadratura": {
+        "dialogue": "una fricción constructiva (90°) que saca a la luz un desajuste para que puedas corregirlo en la práctica",
+        "tip_1": "Convierte cualquier impaciencia en un ajuste concreto y evita responder desde la prisa o el cansancio.",
+        "tip_2": "Divide el reto en una acción realista de 15 minutos en vez de intentar resolverlo todo de golpe.",
+        "question": "¿Qué ajuste práctico y honesto te ayudaría a transformar esta tensión en un avance real?",
+    },
+    "Trígono": {
+        "dialogue": "un flujo armónico (120°) donde las piezas encajan con menos roce y mayor confianza natural",
+        "tip_1": "Usa esta facilidad para avanzar en algo valioso en lugar de dejar pasar el día por pura inercia.",
+        "tip_2": "Reconoce qué recursos propios están funcionando bien hoy y apóyate en ellos.",
+        "question": "¿Cómo puedes aprovechar esta fluidez de hoy para consolidar algo importante para ti?",
+    },
+    "Oposición": {
+        "dialogue": "un espejo de equilibrio (180°) que pone frente a frente dos necesidades —a menudo a través de otras personas— para integrarlas",
+        "tip_1": "Escucha el punto de vista de los demás como información útil antes de fijar una postura definitiva.",
+        "tip_2": "Busca un punto medio práctico entre lo que te pide este impulso exterior y tu propio ritmo interior.",
+        "question": "¿Qué dos polos o necesidades te piden hoy un equilibrio sereno en lugar de elegir un extremo?",
+    },
+}
+
+
+def _compute_transit_phase(jd: float, planet_a: str, natal_lon: float, aspect_angle: float) -> str:
+    """Determine if a transit aspect is applying or separating by comparing orb at jd vs jd + 0.05."""
+    pid = _PLANET_ID_MAP.get(planet_a)
+    if pid is None:
+        return "Aplicativo (acercándose al punto exacto)"
+    lon_now, _ = _calc_lon_speed(jd, pid)
+    lon_next, _ = _calc_lon_speed(jd + 0.05, pid)
+    diff_now = abs((lon_now - natal_lon + 180.0) % 360.0 - 180.0)
+    diff_next = abs((lon_next - natal_lon + 180.0) % 360.0 - 180.0)
+    orb_now = abs(diff_now - aspect_angle)
+    orb_next = abs(diff_next - aspect_angle)
+    if orb_next < orb_now:
+        return "Aplicativo (acercándose al punto exacto)"
+    return "Separativo (alejándose del punto exacto)"
+
+
+def _build_transit_plain_explanation(
+    planet_a: str,
+    planet_b: str,
+    aspect: str,
+    phase: str,
+    duration_hint: str,
+    natal_house: int | None,
+    natal_house_area: str | None,
+) -> tuple[str, list[str], str]:
+    """Build clear non-specialist explanation, 2 practical tips, and 1 reflective question."""
+    theme_a = _TRANSIT_PLANET_THEMES.get(planet_a, f"el pulso de {planet_a} en el cielo")
+    theme_b = _TRANSIT_PLANET_THEMES.get(planet_b, f"tu {planet_b} natal")
+    guide = _TRANSIT_ASPECT_DIALOGUE.get(
+        aspect,
+        {
+            "dialogue": "un diálogo simbólico activo",
+            "tip_1": "Observa con calma qué situación de hoy resuena con este tema.",
+            "tip_2": "Anota un detalle concreto en tu diario para comprobarlo con perspectiva.",
+            "question": "¿Qué aprendizaje sencillo te ofrece esta dinámica hoy?",
+        },
+    )
+    phase_note = (
+        "Como el contacto es aplicativo (va acercándose al punto exacto), la temática tiende a ganar nitidez."
+        if phase.startswith("Aplicativo")
+        else "Como el contacto es separativo (ya pasó su punto más exacto), conviene asimilar lo aprendido sin forzar."
+    )
+    house_clause = (
+        f" Al activarse tu Casa {natal_house} ({natal_house_area}), suele notarse en asuntos ligados a ese terreno."
+        if natal_house and natal_house_area
+        else ""
+    )
+    explanation = (
+        f"{planet_a} en tránsito activa {theme_a} y propone {guide['dialogue']} con tu {planet_b} natal "
+        f"({theme_b}). {phase_note}{house_clause} Su duración típica es de {duration_hint}, "
+        "en línea con el enfoque humanista de ciclos y reflexión consciente (Robert Hand, Bernadette Brady y Liz Greene)."
+    )
+    tip_1 = guide["tip_1"]
+    if natal_house and natal_house_area:
+        tip_2 = f"En tu Casa {natal_house} ({natal_house_area.lower()}), {guide['tip_2'][0].lower() + guide['tip_2'][1:]}"
+    else:
+        tip_2 = guide["tip_2"]
+    return explanation, [tip_1, tip_2], guide["question"]
+
+
 def calculate_personal_transits(natal_chart: dict, tz_name: str = "Europe/Madrid") -> dict:
     """Compare today's sky against a user's natal chart using tight, readable transit orbs."""
     sky = calculate_sky_today(tz_name=tz_name)
+    jd_now = float(sky["julian_day"])
     # Use tighter orbs for transits (per Robert Hand, Planets in Transit: ~2-3° max for crisp reading)
     transit_bodies = [p for p in sky["planets"] if p["name"] != "Nodo Norte"]
     natal_bodies = [p for p in natal_chart["planets"] if p["name"] != "Nodo Norte"]
+    natal_by_name = {p["name"]: p for p in natal_bodies}
 
     raw_transits = compute_aspects(transit_bodies, natal_bodies, orb_scale=0.35)
     # Categorize rhythm (fast daily mood vs slow structural cycle)
     slow_set = {"Júpiter", "Saturno", "Urano", "Neptuno", "Plutón"}
     enriched = []
     for item in raw_transits[:14]:
-        is_slow = item["planet_a"] in slow_set
+        p_a = item["planet_a"]
+        p_b = item["planet_b"]
+        nat_p = natal_by_name.get(p_b, {})
+        is_slow = p_a in slow_set
+        phase = _compute_transit_phase(jd_now, p_a, float(nat_p.get("longitude", 0.0)), float(item["angle"]))
+        duration_hint = _TRANSIT_DURATION_HINTS.get(p_a, "varios días")
+        natal_house = nat_p.get("house") if natal_chart.get("houses") else None
+        natal_house_area = nat_p.get("house_area") if natal_house else None
+        if natal_house and not natal_house_area and 1 <= int(natal_house) <= 12:
+            natal_house_area = HOUSES_META[int(natal_house) - 1]["area"]
+
+        plain_explanation, practical_tips, reflection_question = _build_transit_plain_explanation(
+            planet_a=p_a,
+            planet_b=p_b,
+            aspect=item["aspect"],
+            phase=phase,
+            duration_hint=duration_hint,
+            natal_house=natal_house,
+            natal_house_area=natal_house_area,
+        )
+
         item["rhythm"] = "Ciclo largo (semanas/meses)" if is_slow else "Clima breve (horas/días)"
         item["is_slow"] = is_slow
-        item["sources"] = resolve_sources(["SWISS", "HAN-1976"])
+        item["phase"] = phase
+        item["duration_hint"] = duration_hint
+        item["natal_house"] = natal_house
+        item["natal_house_area"] = natal_house_area
+        item["plain_explanation"] = plain_explanation
+        item["practical_tips"] = practical_tips
+        item["reflection_question"] = reflection_question
+        item["sources"] = resolve_sources(["SWISS", "HAN-1976", "BRA-1992", "GRE-1976"])
         enriched.append(item)
 
     return {
@@ -613,10 +764,10 @@ def calculate_personal_transits(natal_chart: dict, tz_name: str = "Europe/Madrid
         "transits": enriched,
         "methodology_note": (
             "Los tránsitos comparan la posición real del cielo hoy con tu carta natal usando orbes "
-            "estrictos (≤ 3°), siguiendo el criterio práctico de Robert Hand (Planets in Transit). "
-            "Los planetas lentos señalan etapas de fondo; los rápidos, matices del día."
+            "estrictos (≤ 3°), siguiendo el criterio práctico de Robert Hand (Planets in Transit), "
+            "Bernadette Brady y Liz Greene. Los planetas lentos señalan etapas de fondo; los rápidos, matices del día."
         ),
-        "sources": resolve_sources(["SWISS", "HAN-1976"]),
+        "sources": resolve_sources(["SWISS", "HAN-1976", "BRA-1992", "GRE-1976"]),
     }
 
 
@@ -1276,3 +1427,273 @@ def calculate_life_cycles(natal_chart: dict) -> dict:
         ),
         "sources": resolve_sources(["SWISS", "IAU-NASA", "GRE-1976", "HAN-1976", "BRA-1992", "RUD-1936"]),
     }
+
+
+# ---------------------------------------------------------------------------
+# Calendario de Tránsitos Personales Próximos N Días (Sol–Plutón)
+# ---------------------------------------------------------------------------
+
+_MAJOR_ASPECT_OFFSETS: list[tuple[float, str]] = [
+    (0.0, "Conjunción"),
+    (60.0, "Sextil"),
+    (90.0, "Cuadratura"),
+    (120.0, "Trígono"),
+    (180.0, "Oposición"),
+    (240.0, "Trígono"),
+    (270.0, "Cuadratura"),
+    (300.0, "Sextil"),
+]
+
+
+def calculate_upcoming_transits(
+    natal_chart: dict,
+    tz_name: str = "Europe/Madrid",
+    days: int = 14,
+) -> dict:
+    """Find exact major transit aspects (Sun & Mercury–Pluto to 10 natal planets) over the next `days` days."""
+    days_clamped = max(1, min(int(days), 30))
+    try:
+        tz: ZoneInfo | timezone = ZoneInfo(tz_name)
+        canonical_tz = tz_name
+    except ZoneInfoNotFoundError:
+        tz = timezone.utc
+        canonical_tz = "UTC"
+
+    now_utc = datetime.now(timezone.utc)
+    utc_hour = now_utc.hour + now_utc.minute / 60.0 + now_utc.second / 3600.0
+    start_jd = swe.julday(now_utc.year, now_utc.month, now_utc.day, utc_hour)
+    end_jd = start_jd + days_clamped
+    step = 0.5  # 12-hour coarse grid + bisection
+
+    # Build grid of Julian days
+    jds: list[float] = []
+    cur = start_jd
+    while cur < end_jd - 1e-9:
+        jds.append(cur)
+        cur = min(cur + step, end_jd)
+    jds.append(end_jd)
+
+    natal_bodies = [p for p in natal_chart.get("planets", []) if p.get("name") != "Nodo Norte"]
+    has_houses = bool(natal_chart.get("houses"))
+    slow_set = {"Júpiter", "Saturno", "Urano", "Neptuno", "Plutón"}
+
+    events: list[dict] = []
+    seen_keys: list[tuple[str, str, str, float]] = []
+
+    for planet_name, pid in _INGRESS_PLANETS:
+        p_meta = PLANETS_META[planet_name]
+        is_slow = planet_name in slow_set
+        rhythm = "Ciclo largo (semanas/meses)" if is_slow else "Clima breve (horas/días)"
+        duration_hint = _TRANSIT_DURATION_HINTS.get(planet_name, "varios días")
+
+        # Precompute transiting longitudes on the coarse grid
+        grid_lons = [_calc_lon_speed(jd_val, pid)[0] for jd_val in jds]
+
+        for nat_p in natal_bodies:
+            nat_name = nat_p["name"]
+            nat_lon = float(nat_p["longitude"])
+            nat_house = nat_p.get("house") if has_houses else None
+            nat_house_area = nat_p.get("house_area") if nat_house else None
+            if nat_house and not nat_house_area and 1 <= int(nat_house) <= 12:
+                nat_house_area = HOUSES_META[int(nat_house) - 1]["area"]
+
+            for offset_deg, aspect_name in _MAJOR_ASPECT_OFFSETS:
+                target_lon = (nat_lon + offset_deg) % 360.0
+                err_prev = _signed_lon_diff(grid_lons[0], target_lon)
+
+                for idx in range(1, len(jds)):
+                    err_curr = _signed_lon_diff(grid_lons[idx], target_lon)
+                    crossed = (
+                        ((err_prev < 0.0 <= err_curr) or (err_prev > 0.0 >= err_curr))
+                        and abs(err_curr - err_prev) < 60.0
+                    )
+                    if crossed:
+                        lo, hi = jds[idx - 1], jds[idx]
+                        lo_err = err_prev
+                        mid = (lo + hi) / 2.0
+                        for _ in range(28):
+                            mid = (lo + hi) / 2.0
+                            lon_mid, _ = _calc_lon_speed(mid, pid)
+                            mid_err = _signed_lon_diff(lon_mid, target_lon)
+                            if abs(mid_err) < 0.005:
+                                break
+                            if (lo_err < 0.0 and mid_err < 0.0) or (lo_err > 0.0 and mid_err > 0.0):
+                                lo = mid
+                                lo_err = mid_err
+                            else:
+                                hi = mid
+
+                        # Deduplicate closely spaced detections
+                        if not any(
+                            k[0] == planet_name and k[1] == aspect_name and k[2] == nat_name and abs(k[3] - mid) < 0.2
+                            for k in seen_keys
+                        ):
+                            seen_keys.append((planet_name, aspect_name, nat_name, mid))
+                            lon_exact, speed_exact = _calc_lon_speed(mid, pid)
+                            t_info = longitude_to_sign_info(lon_exact)
+                            utc_dt = _jd_to_utc_dt(mid)
+                            local_dt = utc_dt.astimezone(tz)
+                            asp_meta = ASPECTS_META[aspect_name]
+                            dialogue = _TRANSIT_ASPECT_DIALOGUE.get(aspect_name, {}).get(
+                                "dialogue", "un diálogo simbólico activo"
+                            )
+                            house_txt = (
+                                f" (activa tu Casa {nat_house}: {nat_house_area})"
+                                if nat_house and nat_house_area
+                                else ""
+                            )
+                            brief = (
+                                f"{planet_name} ({t_info['formatted']}) perfecciona una {aspect_name.lower()} "
+                                f"con tu {nat_name} natal ({nat_p['formatted']}){house_txt}: {dialogue}."
+                            )
+                            events.append(
+                                {
+                                    "julian_day": round(mid, 6),
+                                    "local_date": local_dt.strftime("%Y-%m-%d"),
+                                    "local_datetime": local_dt.strftime("%Y-%m-%d %H:%M"),
+                                    "utc_datetime": utc_dt.strftime("%Y-%m-%d %H:%M UTC"),
+                                    "planet_a": planet_name,
+                                    "glyph_a": p_meta["glyph"],
+                                    "planet_b": nat_name,
+                                    "glyph_b": nat_p["glyph"],
+                                    "aspect": aspect_name,
+                                    "glyph": asp_meta["glyph"],
+                                    "angle": asp_meta["angle"],
+                                    "nature": asp_meta["nature"],
+                                    "tone": asp_meta["tone"],
+                                    "rhythm": rhythm,
+                                    "is_slow": is_slow,
+                                    "duration_hint": duration_hint,
+                                    "is_retrograde": speed_exact < 0.0,
+                                    "transit_formatted": t_info["formatted"],
+                                    "natal_formatted": nat_p["formatted"],
+                                    "natal_house": nat_house,
+                                    "natal_house_area": nat_house_area,
+                                    "summary": _build_aspect_sentence(planet_name, nat_name, aspect_name, True),
+                                    "brief_explanation": brief,
+                                    "sources": resolve_sources(["SWISS", "HAN-1976", "BRA-1992"]),
+                                }
+                            )
+                    err_prev = err_curr
+
+    events.sort(key=lambda item: item["julian_day"])
+    start_local = now_utc.astimezone(tz)
+    end_local = (now_utc + timedelta(days=days_clamped)).astimezone(tz)
+
+    return {
+        "timezone": canonical_tz,
+        "days": days_clamped,
+        "start_local": start_local.strftime("%Y-%m-%d %H:%M"),
+        "end_local": end_local.strftime("%Y-%m-%d %H:%M"),
+        "count": len(events),
+        "events": events,
+        "methodology_note": (
+            f"Agenda calculada por bisección sobre efemérides Swiss Ephemeris para los próximos {days_clamped} días. "
+            "Incluye pasos exactos (0°, 60°, 90°, 120°, 180°) de Sol y Mercurio–Plutón sobre tus 10 planetas natales; "
+            "la Luna se omite aquí porque forma varios aspectos fugaces de horas cada día."
+        ),
+        "sources": resolve_sources(["SWISS", "HAN-1976", "BRA-1992"]),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Comparador de Sistemas de Casas en Vivo (Signos Enteros vs. Placidus)
+# ---------------------------------------------------------------------------
+
+def compare_house_systems(
+    date_str: str,
+    time_str: str | None,
+    lat: float,
+    lon: float,
+    tz_name: str = "Europe/Madrid",
+    city_name: str = "Madrid, España",
+) -> dict:
+    """Compare Whole Sign and Placidus house placements planet by planet for the same birth data."""
+    if not time_str:
+        raise ValueError("Se requiere una hora de nacimiento válida para comparar sistemas de casas.")
+
+    whole_chart = calculate_natal_chart(
+        date_str=date_str,
+        time_str=time_str,
+        lat=lat,
+        lon=lon,
+        tz_name=tz_name,
+        city_name=city_name,
+        house_system="whole_sign",
+        time_unknown=False,
+    )
+    placidus_chart = calculate_natal_chart(
+        date_str=date_str,
+        time_str=time_str,
+        lat=lat,
+        lon=lon,
+        tz_name=tz_name,
+        city_name=city_name,
+        house_system="placidus",
+        time_unknown=False,
+    )
+
+    placidus_by_name = {p["name"]: p for p in placidus_chart["planets"]}
+    rows: list[dict] = []
+    changed_count = 0
+
+    for p_w in whole_chart["planets"]:
+        p_p = placidus_by_name[p_w["name"]]
+        w_house = p_w["house"]
+        p_house = p_p["house"]
+        changed = w_house != p_house
+        if changed:
+            changed_count += 1
+        rows.append(
+            {
+                "planet": p_w["name"],
+                "glyph": p_w["glyph"],
+                "sign": p_w["sign"],
+                "formatted": p_w["formatted"],
+                "whole_sign_house": w_house,
+                "whole_sign_area": p_w["house_area"],
+                "placidus_house": p_house,
+                "placidus_area": p_p["house_area"],
+                "changed": changed,
+            }
+        )
+
+    total = len(rows)
+    unchanged_count = total - changed_count
+    polar_fallback = placidus_chart["meta"]["house_system"] != "placidus"
+
+    if polar_fallback:
+        pedagogical_note = (
+            "En latitudes polares (> 66°) el sistema Placidus presenta indefiniciones matemáticas, por lo que "
+            "ambas columnas muestran Signos Enteros. Históricamente, Signos Enteros (Vettius Valens, siglo II) "
+            "funciona de forma uniforme en cualquier latitud del planeta."
+        )
+    elif changed_count == 0:
+        pedagogical_note = (
+            "En tu carta todos los planetas caen en la misma casa tanto en Signos Enteros como en Placidus. "
+            "Eso suele ocurrir cuando el Ascendente está cerca del inicio de su signo o la latitud es moderada."
+        )
+    else:
+        pedagogical_note = (
+            f"Cambian {changed_count} de {total} posiciones planetarias entre ambos sistemas ({unchanged_count} "
+            "se mantienen iguales). Signos Enteros (tradición helenística de Vettius Valens y Chris Brennan) asigna "
+            "un signo completo por casa desde el Ascendente; Placidus (sistema de cuadrantes moderno popularizado "
+            "desde el siglo XVII y muy usado en astrología psicológica como Howard Sasportas) divide el cielo por "
+            "arcos de tiempo desiguales según tu latitud. Ninguno es «más verdadero»: prueba observar en tu experiencia "
+            "qué casas describen mejor tus temas vitales."
+        )
+
+    return {
+        "meta": whole_chart["meta"],
+        "ascendant": whole_chart["angles"]["ascendant"] if whole_chart.get("angles") else None,
+        "midheaven": whole_chart["angles"]["midheaven"] if whole_chart.get("angles") else None,
+        "polar_fallback": polar_fallback,
+        "house_note": placidus_chart["meta"].get("house_note"),
+        "total_planets": total,
+        "changed_count": changed_count,
+        "unchanged_count": unchanged_count,
+        "planets_comparison": rows,
+        "pedagogical_note": pedagogical_note,
+        "sources": resolve_sources(["SWISS", "VAL-175", "BREN-2017", "SAS-1985"]),
+    }
+

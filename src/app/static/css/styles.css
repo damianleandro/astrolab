@@ -2689,6 +2689,374 @@ button.pill-link.dignity-pill:hover {
 }
 
 /* ==========================================================================
+   v2.2 Editorial Components (Portada Viva, Agente Redactor, Calendario,
+   Comparador de Casas y Taller Quiz)
+   ========================================================================== */
+.hero-cover-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.55rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--border-subtle);
+  font-size: 0.78rem;
+}
+
+.daily-milestone-card {
+  margin-top: 1.1rem;
+  padding: 0.9rem 1.05rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 3.5px solid var(--accent-brass);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.daily-milestone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.daily-milestone-title {
+  font-size: 1.04rem;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.daily-milestone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.subpanel-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+/* Agente Redactor de Tránsitos */
+.transit-writer-card {
+  background: linear-gradient(165deg, var(--bg-surface) 0%, var(--bg-elevated) 100%);
+  border: 1px solid color-mix(in srgb, var(--accent-brass) 35%, var(--border-subtle));
+  border-left: 4px solid var(--accent-brass);
+}
+
+.transit-writer-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 0.55rem;
+}
+
+.transit-writer-headline {
+  font-size: 1.16rem;
+  margin: 0 0 0.6rem;
+  color: var(--ink-primary);
+}
+
+.transit-writer-panorama p {
+  font-size: 0.94rem;
+  line-height: 1.65;
+  margin-bottom: 0.75rem;
+}
+
+.transit-writer-protagonist {
+  margin: 0.85rem 0;
+  padding: 0.85rem 1rem;
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--accent-slate);
+}
+
+.transit-writer-protagonist h5,
+.transit-writer-tips h5 {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  margin: 0.15rem 0 0.4rem;
+  color: var(--ink-primary);
+}
+
+.transit-writer-tips {
+  margin: 0.8rem 0;
+}
+
+.transit-writer-tips ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.91rem;
+}
+
+.transit-writer-disclaimer {
+  font-size: 0.8rem;
+  padding-top: 0.65rem;
+  margin-top: 0.75rem;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+/* Badges de fase y sugerencias en tarjetas de tránsitos */
+.transit-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.phase-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.phase-badge.is-applying {
+  background: var(--accent-brass-soft);
+  color: var(--accent-brass);
+  border-color: color-mix(in srgb, var(--accent-brass) 30%, transparent);
+}
+
+.phase-badge.is-separating {
+  background: var(--accent-slate-soft);
+  color: var(--accent-slate);
+  border-color: color-mix(in srgb, var(--accent-slate) 30%, transparent);
+}
+
+.transit-tips-box {
+  margin-top: 0.55rem;
+  padding: 0.65rem 0.8rem;
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+}
+
+.transit-tips-box ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/* Calendario 14 días */
+.transit-calendar-panel {
+  margin-bottom: 1.15rem;
+  background: var(--bg-elevated);
+}
+
+.transit-calendar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.transit-calendar-item {
+  padding: 0.75rem 0.9rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+/* Comparador de Sistemas de Casas */
+.house-compare-panel {
+  margin-bottom: 1.15rem;
+  background: var(--bg-elevated);
+  border-left: 3.5px solid var(--accent-slate);
+}
+
+.house-row-changed {
+  background: var(--accent-brass-soft);
+}
+
+.house-diff-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.house-diff-badge.is-changed {
+  background: var(--accent-brass-soft);
+  color: var(--accent-brass);
+  border: 1px solid color-mix(in srgb, var(--accent-brass) 35%, transparent);
+}
+
+.house-diff-badge.is-same {
+  background: var(--accent-sage-soft);
+  color: var(--accent-sage);
+  border: 1px solid color-mix(in srgb, var(--accent-sage) 30%, transparent);
+}
+
+/* Quiz interactivo en Glosario */
+.quiz-header-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.quiz-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 1rem;
+}
+
+.quiz-question-card {
+  padding: 1rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.quiz-question-card.is-correct {
+  border-color: color-mix(in srgb, var(--accent-sage) 55%, var(--border-subtle));
+}
+
+.quiz-question-card.is-wrong {
+  border-color: color-mix(in srgb, var(--accent-terracotta) 55%, var(--border-subtle));
+}
+
+.quiz-question-title {
+  font-size: 1rem;
+  margin: 0;
+  line-height: 1.38;
+}
+
+.quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.quiz-option-btn {
+  appearance: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  text-align: left;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 0.87rem;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.quiz-option-btn:hover {
+  border-color: var(--accent-brass);
+  background: var(--bg-inset);
+}
+
+.quiz-option-btn.is-right-choice {
+  border-color: var(--accent-sage);
+  background: var(--accent-sage-soft);
+  font-weight: 600;
+}
+
+.quiz-option-btn.is-wrong-choice {
+  border-color: var(--accent-terracotta);
+  background: var(--accent-terracotta-soft);
+}
+
+.quiz-opt-letter {
+  flex-shrink: 0;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--bg-inset);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.quiz-status-pill {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+}
+
+.quiz-status-pill.is-correct {
+  background: var(--accent-sage-soft);
+  color: var(--accent-sage);
+}
+
+.quiz-status-pill.is-wrong {
+  background: var(--accent-terracotta-soft);
+  color: var(--accent-terracotta);
+}
+
+.quiz-feedback {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  background: var(--bg-inset);
+  border-left: 3px solid var(--accent-brass);
+}
+
+.quiz-feedback.is-correct {
+  border-left-color: var(--accent-sage);
+}
+
+.quiz-feedback.is-wrong {
+  border-left-color: var(--accent-terracotta);
+}
+
+.quiz-summary {
+  margin-top: 1rem;
+  padding: 0.95rem 1.1rem;
+  background: var(--accent-brass-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-brass) 40%, transparent);
+  border-radius: var(--radius-md);
+}
+
+.quiz-summary-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* ==========================================================================
    Print Stylesheet (Ficha Imprimible / Guardar PDF limpia)
    ========================================================================== */
 @media print {
